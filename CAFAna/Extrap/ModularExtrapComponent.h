@@ -150,14 +150,13 @@ namespace ana
       bool fOwnDecomp;
   };
 
-  /*
   /// Extrapolates using reco-over-reco method.
   class RecoReweight: public ModularExtrapComponent
   {
 
     public:
       RecoReweight(
-        SpectrumLoader& ndloader,
+        IInteractionSource& nearDetSrc,
         const HistAxis& axis,
         const Cut& fdcut,
         const SystShifts& shiftMC,
@@ -168,27 +167,18 @@ namespace ana
         const IDecomp& decomposition,
         const DecompResult dr,
         const Cut& ndflavor,
-        ana::RecoType recoNDIxnType,
-        SpectrumLoader& fdloader,
+        IInteractionSource& farDetSrc,
         const Cut& fdflavors,
-        ana::RecoType recoFDIxnType,
-        SpectrumLoader& extrafdloaderswap = kNullLoader, // for NC
-        SpectrumLoader& extrafdloadertau  = kNullLoader  // for NC
+        IInteractionSource& srcExtra1 = kNullInteractionSource, // for NC
+        IInteractionSource& srcExtra2 = kNullInteractionSource  // for NC
       );
       ~RecoReweight();
       OscillatableSpectrum Eval() const override;
       void SaveTo(TDirectory* dir, const std::string& name) const override;
       static std::unique_ptr<RecoReweight> LoadFrom(TDirectory* dir, const std::string& name);
 
-      /// Uses MC spectra and target MC stats to estimate optimal binning.
-      TH1* OptimalBinning( double potMCFD, double potMCND ) const;
-      /// Fits gaussians to FD and ND MC to estimate optimal binning
-      TH1* OptimalBinningFit( double potMCFD, double potMCND ) const;
-      static TH1* OptimalBinningHelper( TH1*, TH1* );
-
       const IDecomp* GetDecomp() const override {return fDecomp;}
 
-      friend class ModularExtrap;
     private:
       RecoReweight(
         Spectrum recoND,
@@ -210,5 +200,4 @@ namespace ana
       std::string fLatex;
 
   };
-  */
 }

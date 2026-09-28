@@ -30,9 +30,8 @@ namespace ana
       return NoReweight::LoadFrom(dir, name);
     if(tag == "TruthReweight")
       return TruthReweight::LoadFrom(dir, name);
-    // TODO: Bring back when RecoReweight is implemented.
-    //if(tag == "RecoReweight")
-    //  return RecoReweight::LoadFrom(dir, name);
+    if(tag == "RecoReweight")
+      return RecoReweight::LoadFrom(dir, name);
 
     std::cerr << "Unknown Component Extrapolation type '"
               << tag << "'" << std::endl;
@@ -315,10 +314,9 @@ namespace ana
     return std::unique_ptr<TruthReweight>(ret);
   }
 
-  /*
   //---------------------------------------------------------------------------
   RecoReweight::RecoReweight(
-    SpectrumLoader& ndloader,
+    IInteractionSource& nearDetSrc,
     const HistAxis& axis,
     const Cut& fdcut,
     const SystShifts& shiftMC,
@@ -329,15 +327,13 @@ namespace ana
     const IDecomp& decomposition,
     const DecompResult dr,
     const Cut& ndflavor,
-    ana::RecoType recoNDIxnType,
-    SpectrumLoader& fdloader,
+    IInteractionSource& farDetSrc,
     const Cut& fdflavors,
-    ana::RecoType recoFDIxnType,
-    SpectrumLoader& extrafdloaderswap,
-    SpectrumLoader& extrafdloadertau
+    IInteractionSource& srcExtra1,
+    IInteractionSource& srcExtra2
   )
-    : fRecoND( ndloader.Interactions(recoNDIxnType)[ndcut && ndflavor], axis ),
-      fTrueToRecoFD( fdloader.Interactions(recoFDIxnType)[fdcut && fdflavors], axis ),
+    : fRecoND(nearDetSrc[ndcut && ndflavor].Shifted(shiftMC).Weighted(weight), axis),
+      fTrueToRecoFD(farDetSrc[fdcut && fdflavors].Shifted(shiftMC).Weighted(weight), axis),
       fDecomp(&decomposition),
       fOwnDecomp(false),
       fDecompRes(dr),
@@ -345,10 +341,12 @@ namespace ana
       fLatex(latex)
   {
     // TODO: Reintroduce.
-    //extrafdloaderswap.AddReweightableSpectrum(
-    //  fTrueToRecoFD, axis.GetVar1D(), kTrueE, fdcut && fdflavors, shiftMC, weight);
-    //extrafdloadertau.AddReweightableSpectrum(
-    //  fTrueToRecoFD, axis.GetVar1D(), kTrueE, fdcut && fdflavors, shiftMC, weight);
+    /*
+    srcExtra1.AddReweightableSpectrum(
+      fTrueToRecoFD, axis.GetVar1D(), kTrueE, fdcut && fdflavors, kNoShift, kUnweighted );
+    srcExtra2.AddReweightableSpectrum(
+      fTrueToRecoFD, axis.GetVar1D(), kTrueE, fdcut && fdflavors, kNoShift, kUnweighted );
+    */
   }
 
   RecoReweight::~RecoReweight()
@@ -431,5 +429,4 @@ namespace ana
     delete dir;
     return std::unique_ptr<RecoReweight>(ret);
   }
-  */
 }
