@@ -40,6 +40,14 @@ namespace ana
       fNCTot   (nearDetMCsrc[kHasNeutrino], axis),
       fNotNumu (nearDetMCsrc[kHasNeutrino], axis)
       */
+    // TODO: kNoCut is a placeholder
+    //   fData     : cut
+    //   fNue      : cut && kIsBeamNue && !kIsAntiNu
+    //   fAntiNue  : cut && kIsBeamNue &&  kIsAntiNu
+    //   fNumu     : cut && kIsNumuCC  && !kIsAntiNu
+    //   fAntiNumu : cut && kIsNumuCC  &&  kIsAntiNu
+    //   fNCTot    : cut && kIsNC
+    //   fNotNumu  : cut && !kIsNumuCC && kHasNeutrino
     : fData    (nearDetDatasrc[kNoCut].Shifted(shiftData).Weighted(weight), axis),
       fNue     (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
       fAntiNue (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
@@ -60,7 +68,7 @@ namespace ana
                          const SystShifts& shiftData,
                          const Weight& weight)
     : NumuDecomp(loaders.GetSource(DataMC::kMC, caf::Det_t::kNEARDET, SwappingConfig::kNonSwap).Interactions(ixnRecoType),
-                 // TODO: FUDGE!!!
+                 // TODO: FUDGE!!! This is where we would use data
                  loaders.GetSource(DataMC::kMC, caf::Det_t::kNEARDET, SwappingConfig::kNonSwap).Interactions(ixnRecoType),
                  //loaders.GetSource(DataMC::kData, caf::Det_t::kNEARDET, SwappingConfig::kNonSwap).Interactions(ixnRecoType),
                  axis, cut, shiftMC, shiftData, weight)
