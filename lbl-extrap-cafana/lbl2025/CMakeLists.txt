@@ -11,6 +11,7 @@ set(headers
  NumuDecomp.h
  NueDecomp.h
  NumuExtrap.h
+ NueExtrap.h
  PredictionGenerator3Flavor.h
 )
 
@@ -23,6 +24,7 @@ set(sources
  NumuDecomp.cxx
  NueDecomp.cxx
  NumuExtrap.cxx
+ NueExtrap.cxx
  PredictionGenerator3Flavor.cxx
 )
 
