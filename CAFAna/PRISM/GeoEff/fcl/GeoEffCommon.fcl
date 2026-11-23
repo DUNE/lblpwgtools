@@ -1,0 +1,59 @@
+# GeoEffCommon.fcl -- blocks shared by the GeoEff step configurations.
+#
+# Included by the step fcls with an include directive and referenced with
+# @local::<name>. Every value below is the value that used to be hard-coded,
+# so the shipped step fcls reproduce the previous behaviour exactly.
+# Units: positions and lengths in cm, energies in MeV unless the key says
+# otherwise.
+
+BEGIN_PROLOG
+
+# ND fiducial volume (step1_helpers.h ND_FV_min/max). Preprocessed PRISM CAFs
+# use -200 < vtx x < 200 cm.
+geoeff_nd_fv: {
+  min: [-200., -100., 50.]
+  max: [ 200.,  100., 350.]
+}
+
+# FD fiducial volume (step1_helpers.h FD_FV_min/max), matches NearToFar.
+geoeff_fd_fv: {
+  min: [-310., -550.,   50.]
+  max: [ 310.,  550., 1244.]
+}
+
+# Hadron veto: region size from the active-volume edge, and energy threshold.
+# One value each (the analysis code assumes a single veto configuration).
+geoeff_veto: {
+  size_cm:    30.
+  energy_MeV: 30.
+}
+
+# Number of random (y, z, rotation) throws per event. Must be a multiple of 64.
+geoeff_n_throws: 4096
+
+# Vertex x positions inside ND-LAr: points_per_region points, step_cm apart,
+# in each non-dead region (pairs of [start, end] in cm). Matches the
+# -200 < x < 200 cm ND FV.
+# NOTE: step 3 (AllOApos) uses the first generated point to select the vertex
+#       for the CAF-like weight, so keep step 1 and step 3 consistent.
+geoeff_vtx_x: {
+  non_dead_regions_cm: [ [-203.45, -154.45], [-151.85, -102.85],
+                         [-101.35,  -52.35], [ -49.75,   -0.75],
+                         [   0.75,   49.75], [  52.35,  101.35],
+                         [ 102.85,  151.85], [ 154.45,  203.45] ]
+  points_per_region: 6
+  step_cm: 7.
+}
+
+# Oscillation parameters for the step 3 oscillated apps. Same keys and units
+# as the PRISM function ConfigureCalc (CAFAna/PRISM/src/PRISMUtils.cxx):
+#   th13, ss2th13, dmsq32 [eV^2], ssth23, deltapi [units of pi], dmsq21 [eV^2],
+#   ssth12, rho [g/cm^3]
+# Values not given keep ana::DefaultOscCalc() (PDG values, CAFAna/Analysis/Calcs.cxx).
+# NOTE: the PRISM ConfigureCalc starts from NuFitOscCalc(1) instead. To compare
+#       GeoEff with a PRISM prediction, set ALL parameters here and use the
+#       same block in the PRISMPred fcl (true_osc: @local::geoeff_osc).
+geoeff_osc: {
+}
+
+END_PROLOG

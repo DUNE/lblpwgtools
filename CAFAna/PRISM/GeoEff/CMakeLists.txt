@@ -82,6 +82,66 @@ else()
   set(GEOEFF_CALCS_LIBS CAFAnaAnalysis OscLib::All)
 endif()
 
+# --- FHiCL run configuration (include/GeoEffConfig.h, fcl/) ------------------
+# Inside CAFAna: the same fhiclcpp target as CAFAna/PRISM/CMakeLists.txt.
+# Standalone: header-only fhiclcpp-simple (+ linedoc) by default, so binaries
+# need no FHiCL libraries at run time (grid bundles stay self-contained).
+# Set GEOEFF_FHICLCPP_SIMPLE_DIR / GEOEFF_LINEDOC_DIR to local checkouts to
+# build offline; otherwise the pinned commits below are fetched.
+if(NOT GEOEFF_STANDALONE)
+  if(DEFINED ENV{FHICLCPP_FQ_DIR})
+    set(GEOEFF_FHICL_LIBS fhiclcpp::fhiclcpp)
+  else()
+    set(GEOEFF_FHICL_LIBS fhiclcpp::Headers)
+  endif()
+else()
+  option(GEOEFF_USE_UPS_FHICLCPP
+    "Standalone: use UPS fhiclcpp (shared libs; workers then need 'setup fhiclcpp')" OFF)
+  if(GEOEFF_USE_UPS_FHICLCPP)
+    find_package(fhiclcpp REQUIRED PATHS $ENV{FHICLCPP_FQ_DIR})
+    set(GEOEFF_FHICL_LIBS fhiclcpp::fhiclcpp)
+  else()
+    set(GEOEFF_FHICLCPP_SIMPLE_DIR "" CACHE PATH "Local fhiclcpp-simple checkout (optional)")
+    set(GEOEFF_LINEDOC_DIR "" CACHE PATH "Local linedoc checkout (optional)")
+    include(FetchContent)
+    if(NOT GEOEFF_FHICLCPP_SIMPLE_DIR)
+      FetchContent_Declare(geoeff_fhiclcpp_simple
+        GIT_REPOSITORY https://github.com/luketpickering/fhiclcpp-simple.git
+        GIT_TAG 6fab802087ebb3a4d4f1c4a8921d1e7fa6e701b8)
+      FetchContent_GetProperties(geoeff_fhiclcpp_simple)
+      if(NOT geoeff_fhiclcpp_simple_POPULATED)
+        FetchContent_Populate(geoeff_fhiclcpp_simple)
+      endif()
+      set(GEOEFF_FHICLCPP_SIMPLE_DIR ${geoeff_fhiclcpp_simple_SOURCE_DIR})
+    endif()
+    if(NOT GEOEFF_LINEDOC_DIR)
+      FetchContent_Declare(geoeff_linedoc
+        GIT_REPOSITORY https://github.com/luketpickering/linedoc.git
+        GIT_TAG adfca5d21306efc1cd851b51a86bcd0997c52b33) # tag 23.06
+      FetchContent_GetProperties(geoeff_linedoc)
+      if(NOT geoeff_linedoc_POPULATED)
+        FetchContent_Populate(geoeff_linedoc)
+      endif()
+      set(GEOEFF_LINEDOC_DIR ${geoeff_linedoc_SOURCE_DIR})
+    endif()
+    add_library(geoEffFhicl INTERFACE)
+    target_include_directories(geoEffFhicl SYSTEM INTERFACE
+      ${GEOEFF_FHICLCPP_SIMPLE_DIR} ${GEOEFF_LINEDOC_DIR})
+    set(GEOEFF_FHICL_LIBS geoEffFhicl)
+  endif()
+endif()
+
+# fcl files: next to the binaries for standalone builds (<bin>/../fcl, also the
+# grid bundle layout) and installed to fcl/PRISM/GeoEff like the PRISM fcls.
+file(GLOB GEOEFF_FCL_FILES ${CMAKE_CURRENT_SOURCE_DIR}/fcl/*.fcl)
+if(GEOEFF_STANDALONE)
+  add_custom_target(geoEffFcl ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/fcl
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GEOEFF_FCL_FILES} ${CMAKE_BINARY_DIR}/fcl
+    COMMENT "Copying GeoEff fcl files to ${CMAKE_BINARY_DIR}/fcl")
+endif()
+install(FILES ${GEOEFF_FCL_FILES} DESTINATION fcl/PRISM/GeoEff)
+
 # --- geoEff library ----------------------------------------------------------
 add_library(geoEff SHARED src/geoEff.cpp)
 target_include_directories(geoEff PUBLIC
@@ -94,7 +154,7 @@ install(FILES include/geoEff.h DESTINATION include/GeoEff)
 
 # --- Step 1: FD hadron geometric efficiency ----------------------------------
 add_executable(runGeoEffFDEvtSim app/runGeoEffFDEvtSim.cpp)
-target_link_libraries(runGeoEffFDEvtSim geoEff ROOT::ROOT ${ROOT_LIBRARIES})
+target_link_libraries(runGeoEffFDEvtSim geoEff ROOT::ROOT ${ROOT_LIBRARIES} ${GEOEFF_FHICL_LIBS})
 install(TARGETS runGeoEffFDEvtSim DESTINATION bin)
 
 if(GEOEFF_BUILD_EDEPSIM)
@@ -140,7 +200,7 @@ foreach(app ${GEOEFF_STEP3_NOOSC_APPS} ${GEOEFF_STEP3_OSC_APPS})
   set_source_files_properties(app/${app}.C PROPERTIES LANGUAGE CXX)
   add_executable(${app} app/${app}.C)
   target_include_directories(${app} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_link_libraries(${app} ROOT::ROOT ${ROOT_LIBRARIES})
+  target_link_libraries(${app} ROOT::ROOT ${ROOT_LIBRARIES} ${GEOEFF_FHICL_LIBS})
   install(TARGETS ${app} DESTINATION bin)
 endforeach()
 
