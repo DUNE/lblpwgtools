@@ -12,8 +12,10 @@ import sys
 import torch
 try:
     from .muon_eff_model import muonEffModel
+    from .geoeff_fcl import Config
 except ImportError:
     from muon_eff_model import muonEffModel
+    from geoeff_fcl import Config
 from os import makedirs
 from os.path import splitext, basename, exists
 from pathlib import Path
@@ -48,6 +50,14 @@ beamLineRotation = -0.101
 # Mass of Pi0 [GeV]
 pi0_mass = 0.134977;
 
+# Fiducial volume box [cm] (fcl: fv.min/fv.max); |x|<300, |y|<100, 50<z<350 by default
+FV_MIN = [-300., -100., 50.]
+FV_MAX = [ 300.,  100., 350.]
+# Run configuration (overwritten from --fcl in main(), see fcl/step2_MuonEff_ND.fcl)
+OUTPUT_FILE = "Output_NDGeoEff.root"
+CAF_TREE = "caf"
+THROWS_TREE = "geoEffThrows"
+
 # Fiducial volume definition
 def isFV(x, y, z):
     inDeadRegion=False
@@ -59,7 +69,7 @@ def isFV(x, y, z):
     for i in [1, 2, 3, 4]:
         module_boundary=i*101.8-0.6
         if (z>module_boundary-1.7) and (z<module_boundary+1.7):inDeadRegion=True
-    return (abs(x)<300) and (abs(y)<100) and (z>50) and (z<350) and (not inDeadRegion)
+    return (x>FV_MIN[0]) and (x<FV_MAX[0]) and (y>FV_MIN[1]) and (y<FV_MAX[1]) and (z>FV_MIN[2]) and (z<FV_MAX[2]) and (not inDeadRegion)
 
 # Vectorize fiducial volume function
 isFV_vec = np.vectorize(isFV)
@@ -138,7 +148,7 @@ def processFiles(f):
     #f is only 1 file, each file get assigned to a different cpu
     #for f in f_list :
         # output="/home/fyguo/testbaroncode/"+argv[1]+"/"+splitext(basename(f))[0]+"_Eff.root"
-        output="Output_NDGeoEff.root"
+        output=OUTPUT_FILE
         if exists(output)==True:
             #print("testing")
             return None
@@ -146,7 +156,7 @@ def processFiles(f):
         # except(FileExistsError): pass
         try:
             # Get caf TTree
-            CAF = concatenate("{0}:caf".format(f), treeVarsToRead, library = "np")
+            CAF = concatenate("{0}:{1}".format(f, CAF_TREE), treeVarsToRead, library = "np")
             #CAF = concatenate("{0}:FDCAF".format(f), "hadron_throw_result", library = "np") #FD
             #CAF=uproot4.open(f)['caf']
             #fUprootIn = uproot.open(f)
@@ -163,7 +173,7 @@ def processFiles(f):
 
 
         # Get tree with x, y and phi of geometric efficiency throws.
-        geoThrows = concatenate("{0}:geoEffThrows".format(f), ['geoEffThrowsY', 'geoEffThrowsZ', 'geoEffThrowsPhi'], library = "np")
+        geoThrows = concatenate("{0}:{1}".format(f, THROWS_TREE), ['geoEffThrowsY', 'geoEffThrowsZ', 'geoEffThrowsPhi'], library = "np")
         # geoThrows = concatenate("{0}:ThrowsFD".format(f), ['throwVtxY', 'throwVtxZ', 'throwRot'], library = "np") #FD
 
         # Arrays to store the efficiencies
@@ -514,17 +524,40 @@ def processFiles(f):
             print ("before main")
 
 
+def configure(cfg, out=None):
+    """Overwrite the module defaults with the run configuration."""
+    global APPLY_FV_CUT, FV_MIN, FV_MAX, N_EVENTS_PER_THROW, OUTPUT_FILE, CAF_TREE, THROWS_TREE
+    APPLY_FV_CUT = cfg.get("fv_cut", APPLY_FV_CUT)
+    FV_MIN = cfg.get("fv.min", FV_MIN)
+    FV_MAX = cfg.get("fv.max", FV_MAX)
+    N_EVENTS_PER_THROW = cfg.get("events_per_throw", N_EVENTS_PER_THROW)
+    OUTPUT_FILE = out if out else cfg.get("output_file", OUTPUT_FILE)
+    CAF_TREE = cfg.get("input_trees.caf", CAF_TREE)
+    THROWS_TREE = cfg.get("input_trees.throws", THROWS_TREE)
+    if len(FV_MIN) != 3 or len(FV_MAX) != 3:
+        raise SystemExit("fv.min and fv.max need 3 values (x, y, z)")
+    model = cfg.get("muon_nn_model", "assets/muonEff30.nn")
+    model_path = Path(model)
+    if not model_path.is_absolute():
+        model_path = Path(__file__).resolve().parent / model_path  # relative to app/
+    print("output file:", OUTPUT_FILE)
+    return model_path
+
+
 def main(argv=None):
     global CAF_files, net
+    import argparse
 
-    if argv is None:
-        argv = sys.argv[1:]
-    if len(argv) != 1:
-        raise SystemExit("Usage: make_tree_nd <CAF-file-or-glob>")
+    ap = argparse.ArgumentParser(prog="make_tree_nd",
+                                 description="Step 2: muon/combined geometric efficiency of ND CAF events")
+    ap.add_argument("input", help="ND CAF file or glob")
+    ap.add_argument("--fcl", help="run configuration, e.g. fcl/step2_MuonEff_ND.fcl")
+    ap.add_argument("--out", help="output file (overrides output_file in the fcl)")
+    args = ap.parse_args(sys.argv[1:] if argv is None else argv)
 
-    CAF_files = str(argv[0])
+    model_path = configure(Config(args.fcl), args.out)
+    CAF_files = str(args.input)
     net = muonEffModel()
-    model_path = Path(__file__).resolve().parent / "assets" / "muonEff30.nn"
     net.load_state_dict(torch.load(str(model_path), map_location=torch.device("cpu")))
     net.eval()
     return processFiles(CAF_files)

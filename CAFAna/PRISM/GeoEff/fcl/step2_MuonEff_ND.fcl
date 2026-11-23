@@ -1,0 +1,25 @@
+# step2_MuonEff_ND.fcl -- app/make_tree_nd.py (step 2, muon/combined efficiency of ND CAF events)
+#
+#   python3 app/make_tree_nd.py --fcl fcl/step2_MuonEff_ND.fcl [--out file.root] <ND CAF>
+#
+# The defaults reproduce the previously hard-coded behaviour.
+
+input_trees: {
+  caf:    "caf"
+  throws: "geoEffThrows"
+}
+
+# Output (--out on the command line overrides it). The script does nothing
+# if this file already exists.
+output_file: "Output_NDGeoEff.root"
+
+muon_nn_model: "assets/muonEff30.nn"
+
+# The same set of throws is used for this many consecutive CAF events
+events_per_throw: 100
+
+fv_cut: true
+fv: {
+  min: [-300., -100.,  50.]
+  max: [ 300.,  100., 350.]
+}

@@ -5,7 +5,7 @@ include lookup as the C++ side (include/GeoEffConfig.h):
 
 * ``key: value`` pairs, tables ``{ ... }``, sequences ``[ ... ]``
   (commas optional at the end),
-* numbers, ``"strings"`` / ``'strings'``, ``true`` / ``false``, ``@nil``,
+* numbers, ``"strings"`` / ``'strings'`` / unquoted words, ``true`` / ``false``, ``@nil``,
 * ``#`` and ``//`` comments (quotes are not allowed inside comments, because
   fhiclcpp-simple cannot handle them),
 * ``#include "file.fcl"`` (looked up in the directory of the including file,
@@ -167,6 +167,8 @@ class _Parser:
             return None
         if kind == "name" and text in ("true", "false"):
             return text == "true"
+        if kind == "name" and "." not in text:
+            return text  # unquoted string, as in FHiCL (and fhicl-dump output)
         if kind == "ref" and text.startswith("@local::"):
             return self.lookup(text[len("@local::"):], where)
         raise FclError("%s: unsupported value %r" % (where, text))

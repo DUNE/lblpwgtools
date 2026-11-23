@@ -13,8 +13,10 @@ import sys
 import torch
 try:
     from .muon_eff_model import muonEffModel
+    from .geoeff_fcl import Config
 except ImportError:
     from muon_eff_model import muonEffModel
+    from geoeff_fcl import Config
 from os.path import splitext, basename#, exists
 from pathlib import Path
 from scipy.spatial.transform import Rotation as R
@@ -41,6 +43,10 @@ beamRefDetCoord=[0.0, 0.05387, 6.66] #spherical coords, radians
 detRefBeamCoord=[0, 0, 562.1179] #xyz coords of reference detector position
 beamLineRotation=-0.101
 
+# Fiducial volume box [cm] (fcl: fv.min/fv.max); |x|<300, |y|<100, 50<z<350 by default
+FV_MIN=[-300., -100., 50.]
+FV_MAX=[ 300.,  100., 350.]
+
 # Fiducial volume definition
 def isFV(x, y, z):
     inDeadRegion=False
@@ -52,7 +58,7 @@ def isFV(x, y, z):
     for i in [1, 2, 3, 4]:
         module_boundary=i*101.8-0.6
         if (z>module_boundary-1.7) and (z<module_boundary+1.7):inDeadRegion=True
-    return (abs(x)<300) and (abs(y)<100) and (z>50) and (z<350) and (not inDeadRegion)
+    return (x>FV_MIN[0]) and (x<FV_MAX[0]) and (y>FV_MIN[1]) and (y<FV_MAX[1]) and (z>FV_MIN[2]) and (z<FV_MAX[2]) and (not inDeadRegion)
 
 # Vectorize fiducial volume function
 isFV_vec = np.vectorize(isFV)
@@ -71,6 +77,12 @@ LAr_position=[-3000.]
 # vertex_position=[-299.,-292.,-285.,-278.,-271.,-264.,-216.,-168.,-120.,-72.,-24.,24.,72.,120.,168.,216.,264.,271.,278.,285.,292.,299.]
 TreeVars=["ND_OffAxis_Sim_mu_start_v_xyz_LAr", "ND_OffAxis_Sim_mu_start_p_xyz_LAr", "hadron_throw_result_LAr","ND_LepNuAngle","ND_Gen_numu_E","ND_E_vis_true"]
 
+# Run configuration (overwritten from --fcl in main(), see fcl/step2_MuonEff_FD.fcl)
+N_THROWS=4096          # throws per event written by step 1 (used when FV_cut is False)
+OUTPUT_FILE="Output_FDGeoEff.root"
+EFF_TREE="effTreeND"   # step 1 output trees
+THROWS_TREE="ThrowsFD"
+
 # Read FD CAF
 CAF_files = None
 net = None
@@ -79,7 +91,7 @@ net = None
 def processFiles(f):
     #output="/storage/shared/barwu/FDCAFIntegration4GEC_wei/"+splitext(basename(f))[0]+"_Eff.root"
     #output="/storage/shared/barwu/10thTry/FDEff/"+splitext(basename(f))[0]+"_Eff.root"
-    output="Output_FDGeoEff.root"
+    output=OUTPUT_FILE
     # if exists(output)==True:
     #      print("file already exists")
     #      return None
@@ -87,8 +99,8 @@ def processFiles(f):
         # Get CAF TTree
         # GeoEffThrows=concatenate("{0}:GeoEffThrows".format(f), TreeVars, library="np")
         # cafTree=concatenate("{0}:cafTree;1".format(f), ["LepNuAngle"], library="np")
-        FD_sim_Results=concatenate("{0}:effTreeND".format(f), TreeVars, library="np")
-        throwsFD=concatenate("{0}:ThrowsFD".format(f), ['throwVtxY', 'throwVtxZ', 'throwRot'], library = "np")
+        FD_sim_Results=concatenate("{0}:{1}".format(f, EFF_TREE), TreeVars, library="np")
+        throwsFD=concatenate("{0}:{1}".format(f, THROWS_TREE), ['throwVtxY', 'throwVtxZ', 'throwRot'], library = "np")
     #leave except condition specification so that code crashes when there is another exception condition
     except exceptions.KeyInFileError as err:
         print("Couldn't find caf TTree in file {0} for {1}. Skipping.".format(f, err))
@@ -207,7 +219,7 @@ def processFiles(f):
                 # print(throwsFD["throwVtxZ"][0]-offset[2])
                 # print(throws_FV)
                 if FV_cut: NthrowsInFV=sum(throws_FV) #Count how many throws were in the FV. Will be useful later.
-                else: NthrowsInFV=4096 #If you don't use the FV, then all throws should be included. #There are 64*64=4096 throws in total.
+                else: NthrowsInFV=N_THROWS #If you don't use the FV, then all throws should be included. #There are 64*64=4096 throws by default.
                 if NthrowsInFV==0 and FV_cut:
                     effs.push_back(-1.)
                     effs_tracker.push_back(-1.)
@@ -461,17 +473,42 @@ def processFiles(f):
     #end=time()
     #print(15*22*(end-start)/4)
 
+def configure(cfg, out=None):
+    """Overwrite the module defaults with the run configuration."""
+    global FV_cut, LAr_position, FV_MIN, FV_MAX, N_THROWS, OUTPUT_FILE, EFF_TREE, THROWS_TREE
+    FV_cut = cfg.get("fv_cut", FV_cut)
+    FV_MIN = cfg.get("fv.min", FV_MIN)
+    FV_MAX = cfg.get("fv.max", FV_MAX)
+    # NOTE: step 1 places the detector at [0.] cm by default; see the fcl.
+    LAr_position = cfg.get("nd_detector_positions_cm", LAr_position)
+    N_THROWS = cfg.get("n_throws", N_THROWS)
+    OUTPUT_FILE = out if out else cfg.get("output_file", OUTPUT_FILE)
+    EFF_TREE = cfg.get("input_trees.eff", EFF_TREE)
+    THROWS_TREE = cfg.get("input_trees.throws", THROWS_TREE)
+    if len(FV_MIN) != 3 or len(FV_MAX) != 3:
+        raise SystemExit("fv.min and fv.max need 3 values (x, y, z)")
+    model = cfg.get("muon_nn_model", "assets/muonEff30.nn")
+    model_path = Path(model)
+    if not model_path.is_absolute():
+        model_path = Path(__file__).resolve().parent / model_path  # relative to app/
+    print("output file:", OUTPUT_FILE)
+    return model_path
+
+
 def main(argv=None):
     global CAF_files, net
+    import argparse
 
-    if argv is None:
-        argv = sys.argv[1:]
-    if len(argv) != 1:
-        raise SystemExit("Usage: make_tree_fd <FD-CAF-file>")
+    ap = argparse.ArgumentParser(prog="make_tree_fd",
+                                 description="Step 2: muon/combined geometric efficiency of FD events at the ND")
+    ap.add_argument("input", help="step 1 output file (FD events at the ND)")
+    ap.add_argument("--fcl", help="run configuration, e.g. fcl/step2_MuonEff_FD.fcl")
+    ap.add_argument("--out", help="output file (overrides output_file in the fcl)")
+    args = ap.parse_args(sys.argv[1:] if argv is None else argv)
 
-    CAF_files = str(argv[0])
+    model_path = configure(Config(args.fcl), args.out)
+    CAF_files = str(args.input)
     net = muonEffModel()
-    model_path = Path(__file__).resolve().parent / "assets" / "muonEff30.nn"
     net.load_state_dict(torch.load(str(model_path), map_location=torch.device("cpu")))
     net.eval()
     return processFiles(CAF_files)
