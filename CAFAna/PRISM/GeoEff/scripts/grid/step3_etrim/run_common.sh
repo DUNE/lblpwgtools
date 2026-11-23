@@ -2,6 +2,7 @@
 
 : "${APP:?APP must be set}"
 : "${OUTPUT_BASENAME:?OUTPUT_BASENAME must be set}"
+: "${DEFAULT_FCL:?DEFAULT_FCL must be set}"
 : "${OUTDIR:?OUTDIR must be set}"
 
 echo "Running on $(hostname) at ${GLIDEIN_Site}. GLIDEIN_DUNESite = ${GLIDEIN_DUNESite}"
@@ -60,8 +61,13 @@ if [ -e data ] && [ ! -L data ]; then
 fi
 ln -sfn "${BUNDLE_DIR}/data" data
 
-echo "${BUNDLE_DIR}/bin/${APP} ${myinfilehadron} ${myinfilemu}"
-"${BUNDLE_DIR}/bin/${APP}" "${myinfilehadron}" "${myinfilemu}"
+# Run configuration: a custom fcl packed by make_bundle.sh (NDGEOEFF_FCL) is
+# fcl/job.fcl, otherwise the shipped default for this step.
+FCL="${BUNDLE_DIR}/fcl/job.fcl"
+[ -f "${FCL}" ] || FCL="${BUNDLE_DIR}/fcl/${DEFAULT_FCL}"
+echo "Using fcl: ${FCL}"
+echo "${BUNDLE_DIR}/bin/${APP} --fcl ${FCL} --out ${OUTPUT_BASENAME} ${myinfilehadron} ${myinfilemu}"
+"${BUNDLE_DIR}/bin/${APP}" --fcl "${FCL}" --out "${OUTPUT_BASENAME}" "${myinfilehadron}" "${myinfilemu}"
 echo "Finish ${BUNDLE_DIR}/bin/${APP}"
 
 OUTFILE_PREFIX="${OUTFILE_PREFIX:-${OUTPUT_BASENAME%.root}}"

@@ -3,6 +3,7 @@
 # Included by the step fcls with an include directive and referenced with
 # @local::<name>. Every value below is the value that used to be hard-coded,
 # so the shipped step fcls reproduce the previous behaviour exactly.
+# Not meant to be loaded on its own (fhiclcpp-simple rejects a prolog-only file).
 # Units: positions and lengths in cm, energies in MeV unless the key says
 # otherwise.
 

@@ -134,7 +134,9 @@ class _Parser:
 
     def take(self, kind=None, value=None):
         tok = self.peek()
-        if tok[0] is None or (kind and tok[0] != kind) or (value and tok[1] != value):
+        if tok[0] is None:
+            raise FclError("unexpected end of file, expected %s" % (value or kind))
+        if (kind and tok[0] != kind) or (value and tok[1] != value):
             raise FclError("%s: expected %s, got %r" % (tok[2], value or kind, tok[1]))
         self.i += 1
         return tok
@@ -154,6 +156,8 @@ class _Parser:
     # -- values ---------------------------------------------------------
     def value(self):
         kind, text, where = self.peek()
+        if kind is None:
+            raise FclError("unexpected end of file (unclosed '[' or '{'?)")
         if kind == "punct" and text == "{":
             return self.table()
         if kind == "punct" and text == "[":

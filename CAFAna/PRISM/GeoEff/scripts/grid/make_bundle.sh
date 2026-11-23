@@ -28,6 +28,11 @@ environment script the grid job will source:
     cmake -S . -B build-step3
     cmake --build build-step3 -j
 
+Run configuration: every bundle contains fcl/ (the shipped defaults). Set
+NDGEOEFF_FCL=/path/to/my.fcl to pack your own configuration as fcl/job.fcl;
+the grid run scripts use it instead of the default (it may #include
+GeoEffCommon.fcl). For step 3, NDGEOEFF_FCL must be for the app you submit.
+
 The binaries are taken from build-<step>/ by default; set NDGEOEFF_BUILD_DIR to
 override. Binaries from the full CAFAna build are refused, because they link
 the CAFAna shared libraries, which are not in the bundle.
@@ -141,6 +146,16 @@ fi
 
 mkdir -p "${DEST}/scripts/env" "${DEST}/scripts/grid" "${DEST}/inputs"
 cp -a "${REPO_ROOT}/scripts/env/setup_${STEP}.sh" "${DEST}/scripts/env/"
+
+# Run configuration (FHiCL): shipped defaults, plus an optional job fcl
+cp -a "${REPO_ROOT}/fcl" "${DEST}/fcl"
+if [[ -n "${NDGEOEFF_FCL:-}" ]]; then
+  require_file "${NDGEOEFF_FCL}"
+  # Parse it now (same reader as step 2) so syntax errors show up here, not on the grid
+  python3 "${REPO_ROOT}/app/geoeff_fcl.py" "${NDGEOEFF_FCL}" > /dev/null
+  cp "${NDGEOEFF_FCL}" "${DEST}/fcl/job.fcl"
+  echo "Packed ${NDGEOEFF_FCL} as fcl/job.fcl"
+fi
 cp -a "${REPO_ROOT}/scripts/grid/${STEP_DIR}" "${DEST}/scripts/grid/"
 # Documentation is not needed on the worker
 rm -f "${DEST}/scripts/grid/${STEP_DIR}"/README*.md
@@ -177,10 +192,23 @@ case "${STEP}" in
     done
     mkdir -p "${DEST}/bin" "${DEST}/data/step3"
     cp -a "${BUILD_DIR}/bin/NtupleOutVetoAndTrimE_"* "${DEST}/bin/"
-    # Ship only the data files the step 3 apps actually open (the
-    # "data/step3/..." paths hard-coded in app/*.C), not all of data/step3.
-    data_files="$(grep -ho '"data/step3/[^"]*"' "${REPO_ROOT}"/app/NtupleOutVetoAndTrimE_*.C | tr -d '"' | sort -u)"
+    # Ship only the data files the step 3 apps open: the "inputs" of the job
+    # fcl, or of all three shipped step 3 fcls. Paths are relative to GeoEff/.
+    if [[ -n "${NDGEOEFF_FCL:-}" ]]; then
+      step3_fcls=("${NDGEOEFF_FCL}")
+    else
+      step3_fcls=("${REPO_ROOT}"/fcl/step3_Etrim_*.fcl)
+    fi
+    data_files="$(for fcl in "${step3_fcls[@]}"; do
+                    for key in coefficients_file splines_lephad splines_etrue; do
+                      python3 "${REPO_ROOT}/app/geoeff_fcl.py" --get "inputs.${key}" "${fcl}"
+                    done
+                  done | sort -u)"
     for data_file in ${data_files}; do
+      if [[ "${data_file}" != data/step3/* ]]; then
+        echo "Step 3 input ${data_file} is not under data/step3/; the bundle only ships data/step3." >&2
+        exit 1
+      fi
       require_file "${REPO_ROOT}/${data_file}"
       cp -a "${REPO_ROOT}/${data_file}" "${DEST}/data/step3/"
     done
