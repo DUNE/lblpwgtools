@@ -36,7 +36,15 @@ bash scripts/grid/make_bundle.sh step3 TarEtrimAnalysis.tar.gz myOutputFDGeoEffH
 
 The bundle contains the step 3 binaries, the `data/step3` files the apps open
 (found automatically from the `"data/step3/..."` paths in `app/NtupleOutVetoAndTrimE_*.C`),
-the setup scripts, and the input lists.
+the setup scripts, the fcl files, and the input lists.
+
+Each `run_NDEff_autogrid*.sh` wrapper uses its own shipped fcl
+(`step3_Etrim_NoOsc.fcl`, `step3_Etrim_Osc.fcl`, `step3_Etrim_AllOAPos.fcl`;
+`DEFAULT_FCL` in the wrapper). To change e.g. the oscillation parameters, write an
+fcl that includes the matching one and pack it with
+`NDGEOEFF_FCL=/path/my.fcl bash scripts/grid/make_bundle.sh step3 ...`; it is used as
+`fcl/job.fcl` by whichever wrapper you submit, and the bundled `data/step3` files are
+the `inputs.*` it names.
 
 >[!IMPORTANT]
 >The `data/step3/*.root` files are ignored by git (`CAFAna/.gitignore`); make sure

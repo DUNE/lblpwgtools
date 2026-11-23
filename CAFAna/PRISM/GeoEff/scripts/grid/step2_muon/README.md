@@ -24,7 +24,12 @@ Create the runtime bundle:
 bash scripts/grid/make_bundle.sh step2 FD_work.tar.gz FDCAFs.txt
 ```
 
-The Python sources from `app/` (`*.py` and `assets/muonEff30.nn`) are included automatically. Worker jobs use the bundle directly and do not copy the repository.
+The Python sources from `app/` (`*.py` and `assets/muonEff30.nn`) and the fcl files are included automatically.
+To run with a non-default configuration, write an fcl that includes the shipped
+one and overrides keys (see "Configuration" in the GeoEff README), and pack it:
+`NDGEOEFF_FCL=/path/my.fcl bash scripts/grid/make_bundle.sh step2 ...`. It is
+stored as `fcl/job.fcl` and used instead of `fcl/step2_MuonEff_FD.fcl`.
+ Worker jobs use the bundle directly and do not copy the repository.
 
 ### Python environment as a separate tarball (recommended)
 
