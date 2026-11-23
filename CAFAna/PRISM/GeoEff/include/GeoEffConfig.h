@@ -173,7 +173,7 @@ struct Args {
   long seed = 0;    // --seed
 };
 
-inline Args ParseArgs(int argc, char **argv, Config &cfg,
+inline Args ParseArgs(int argc, char const *const *argv, Config &cfg,
                       std::string const &usage) {
   Args args;
   for (int i = 1; i < argc; ++i) {
