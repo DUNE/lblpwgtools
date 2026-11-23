@@ -440,7 +440,7 @@ std::vector< std::vector< std::vector< float > > > geoEff::getVetoEPerThrow_FD_G
   std::vector< std::vector< std::vector< uint64_t > > > hadronContainment(vetoSize.size(), std::vector< std::vector< uint64_t > >(vetoEnergy.size(), std::vector < uint64_t >(n_longs, 0)));
   
   //vector with veto E
-  std::vector< std::vector< std::vector< float > > > vetoEnergyVector(vetoSize.size(), std::vector< std::vector< float > >(vetoEnergy.size(), std::vector < float >(4096, 0)));
+  std::vector< std::vector< std::vector< float > > > vetoEnergyVector(vetoSize.size(), std::vector< std::vector< float > >(vetoEnergy.size(), std::vector < float >(N_THROWS, 0)));
   //Set the Eigen map
   Eigen::Map<Eigen::Matrix3Xf,0,Eigen::OuterStride<> > hitSegPosOrig(hitSegPoss.data(),3,hitSegPoss.size()/3,Eigen::OuterStride<>(3));
 
@@ -477,7 +477,7 @@ std::vector< std::vector< std::vector< float > > > geoEff::getVetoEPerThrow_FD_G
 std::vector< std::vector< std::vector< float > > > geoEff::getTrimEPerThrow_FD_GEC(){
   
   //vector with Trim E
-  std::vector< std::vector< std::vector< float > > > TrimEnergyVector(vetoSize.size(), std::vector< std::vector< float > >(vetoEnergy.size(), std::vector < float >(4096, 0)));
+  std::vector< std::vector< std::vector< float > > > TrimEnergyVector(vetoSize.size(), std::vector< std::vector< float > >(vetoEnergy.size(), std::vector < float >(N_THROWS, 0)));
   //set the Eigen map
   Eigen::Map<Eigen::Matrix3Xf,0,Eigen::OuterStride<> > hitSegPosOrig(hitSegPoss.data(),3,hitSegPoss.size()/3,Eigen::OuterStride<>(3));
   
