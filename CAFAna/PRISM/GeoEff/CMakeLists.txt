@@ -78,7 +78,7 @@ if(GEOEFF_BUILD_STEP3_OSC AND GEOEFF_STANDALONE)
                     "building only the no-oscillation step 3 app.")
     set(GEOEFF_BUILD_STEP3_OSC OFF)
   endif()
- else()
+ elseif(NOT GEOEFF_STANDALONE)
    # Inside CAFAna: CAFAnaAnalysis is underlinked (needs Prediction/Experiment/
    # Systs/...), and these apps only need DefaultOscCalc, so compile Calcs.cxx alone.
    add_library(geoEffCalcs STATIC ${CMAKE_CURRENT_SOURCE_DIR}/../../Analysis/Calcs.cxx)
