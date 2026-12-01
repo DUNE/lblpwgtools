@@ -364,6 +364,9 @@ namespace ana
     fParticleCollections.emplace(std::piecewise_construct,
                                  std::forward_as_tuple(RecoType::kPIDA),
                                  std::forward_as_tuple(*this, GetRecoParticles<RecoType::kPIDA>));
+    fParticleCollections.emplace(std::piecewise_construct,
+                                 std::forward_as_tuple(RecoType::kSandreco),
+                                 std::forward_as_tuple(*this, GetRecoParticles<RecoType::kSandreco>));
   }
 // -----------------------------------------------------------------------
    _IRecordEnsembleSource<caf::SRTrueInteractionProxy>::_IRecordEnsembleSource()
