@@ -20,8 +20,10 @@
 #include <iomanip>
 #include <cmath>
 #include <fstream>
+#include <csignal>
 
 #include "utils.h"
+#include "pot_scan.h"
 #include "/exp/dune/app/users/gsantoni/beam_monitoring/duneanasel/duneanasel/nd/sand/geometry.h"
 #include "/exp/dune/app/users/gsantoni/beam_monitoring/duneanasel/duneanasel/nd/sand/physical_cuts.h"
 
@@ -29,13 +31,14 @@
 using namespace ana;
 using namespace utils;
 
-const std::string kOutNom = "workspace/bm_results_duneanasel/";                            // nominal plots
-const std::string kOutVar = "workspace/bm_results_duneanasel/horn_current_neg/plots/";     // ratio varied/nominal
-const std::string kOutTests = "workspace/bm_results_duneanasel/horn_current_neg/tests/";   // statistics tests
+const std::string kOutNom = "workspace/bm_results_all_stats/";                            // nominal plots
+const std::string kOutVar = "workspace/bm_results_all_stats/horn_current_neg/plots/";     // ratio varied/nominal
+const std::string kOutTests = "workspace/bm_results_all_stats/horn_current_neg/tests/";   // statistics tests
 const std::string kVarLabel = "Horn current neg";                                          // label for TLegend
 
 const bool kPrintIntegrals = false; // print integrals raw/rescaled + ratio
 const bool kRunStatTests   = false; // writes KS/AD tests onto a file
+const bool kRunPOTScan     = true;  // POT scan with Poisson toys (pot_scan.h)
 
 // reco vars
 const Var kRecoNuEnergy = SIMPLEVAR(Enu.calo);
@@ -69,9 +72,13 @@ const RecoPartCut kIsRecoMuon([](const caf::SRRecoParticleProxy* recopart) { ret
 
 void my_analysis()
 {
+  // TRint (created by cafe) installs a SIGWINCH handler that calls setenv()/malloc
+  // inside the signal handler: resizing the terminal while the loader is filling
+  // can deadlock the process on the malloc lock. Restore the default (ignore).
+  std::signal(SIGWINCH, SIG_DFL);
 
-  const std::string fname_n = "/pnfs/dune/persistent/users/gsantoni/beam_monitoring/data/fast_reco/nominal/CAF.flat/*.root";
-  const std::string fname_v = "/pnfs/dune/persistent/users/gsantoni/beam_monitoring/data/fast_reco/varied/horn_current_neg/CAF.flat/*.root";
+  const std::string fname_n = "/pnfs/dune/persistent/users/gsantoni/beam_monitoring/data/sandreco_v1.2.1/nominal/CAF_fluxsyst.flat/0000000/*.root";
+  const std::string fname_v = "/pnfs/dune/persistent/users/gsantoni/beam_monitoring/data/sandreco_v1.2.1/horn_current_neg/CAF.flat/0000000/*.root";
 
   SpectrumLoader loader_n(fname_n);
 
@@ -96,31 +103,32 @@ void my_analysis()
 
   // nominal
   Spectrum sRecoNuEnergy(loader_n.Interactions(RecoType::kSandreco), axRecoNuEnergy);
-  Spectrum sRecoNuEnergyNuMuCC(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC], axRecoNuEnergy);
+  Spectrum sRecoNuEnergyNuMuCC(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV], axRecoNuEnergy);
   // Spectrum sRecoEnergyNuMuCCFine(loader_n.Interactions(RecoType::kSandreco)[kMatchedNuMuCC], axFine);
   // Spectrum sTruthNuEnergy(loader_n.NuTruths(), axTrueNuEnergy);
   // Spectrum sTruthNuEnergyCC(loader_n.NuTruths()[kIsNuMuCC], axTrueNuEnergy);
   // Spectrum sTrueMuonTrueMomentum(loader_n.NuTruths().TruthParticles(TruePType::kPrim)[kIsTrueMuon], axTrueMuonMomentum);
   Spectrum sRecoVtxPositionYZ(loader_n.Interactions(RecoType::kSandreco), axRecoVtxPositionYZ);
-  Spectrum sRecoVtxPositionYZNuMuCC(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC], axRecoVtxPositionYZ);
+  Spectrum sRecoVtxPositionYZNuMuCC(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV], axRecoVtxPositionYZ);
   Spectrum sRecoVtxPositionXY(loader_n.Interactions(RecoType::kSandreco), axRecoVtxPositionXY);
   Spectrum sRecoVtxPositionZX(loader_n.Interactions(RecoType::kSandreco), axRecoVtxPositionZX);
   Spectrum sEnergyRes(loader_n.Interactions(RecoType::kSandreco), axEnergyRes);
-  // Spectrum sRecoMuonEnergy(loader_n.Interactions(RecoType::kSandreco)[kMatchedNuMuCC].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonEnergy);
-  // Spectrum sRecoMuonRecoMomentum(loader_n.Interactions(RecoType::kSandreco)[kMatchedNuMuCC].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonsMomentum);
+  Spectrum sRecoMuonEnergy(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonEnergy);
+  Spectrum sRecoMuonRecoMomentum(loader_n.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonsMomentum);
   
   //varied
   Spectrum sRecoNuEnergyVaried(loader_v.Interactions(RecoType::kSandreco), axRecoNuEnergy);
-  Spectrum sRecoNuEnergyNuMuCCVaried(loader_v.Interactions(RecoType::kSandreco)[kNuMuCC], axRecoNuEnergy);
+  Spectrum sRecoNuEnergyNuMuCCVaried(loader_v.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV], axRecoNuEnergy);
   // Spectrum sRecoEnergyNuMuCCVariedFine(loader_v.Interactions(RecoType::kSandreco)[kMatchedNuMuCC], axFine);
   // Spectrum sTruthNuEnergyVaried(loader_v.NuTruths(), axTrueNuEnergy);
   // Spectrum sTruthNuEnergyVariedCC(loader_v.NuTruths()[kIsNuMuCC], axTrueNuEnergy);
   // Spectrum sTrueMuonTrueMomentumVaried(loader_v.NuTruths().TruthParticles(TruePType::kPrim)[kIsTrueMuon], axTrueMuonMomentum);
   Spectrum sRecoVtxPositionYZVaried(loader_v.Interactions(RecoType::kSandreco), axRecoVtxPositionYZ);
+  Spectrum sRecoVtxPositionYZNuMuCCVaried(loader_v.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV], axRecoVtxPositionYZ);
   Spectrum sRecoVtxPositionXYVaried(loader_v.Interactions(RecoType::kSandreco), axRecoVtxPositionXY);
   Spectrum sRecoVtxPositionZXVaried(loader_v.Interactions(RecoType::kSandreco), axRecoVtxPositionZX);
-  // Spectrum sRecoMuonEnergyVaried(loader_v.Interactions(RecoType::kSandreco)[kMatchedNuMuCC].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonEnergy);
-  // Spectrum sRecoMuonRecoMomentumVaried(loader_v.Interactions(RecoType::kSandreco)[kMatchedNuMuCC].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonsMomentum);
+  Spectrum sRecoMuonEnergyVaried(loader_v.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonEnergy);
+  Spectrum sRecoMuonRecoMomentumVaried(loader_v.Interactions(RecoType::kSandreco)[kNuMuCC_SAND_FV].RecoParticles(RecoType::kSandreco)[kIsRecoMuon], axRecoMuonsMomentum);
 
 
   loader_n.Go();
@@ -134,28 +142,45 @@ void my_analysis()
   optDefault.varLabel = kVarLabel;
 
 
-  // ************ NU RECO ENERGY
-  const auto r_reco = DrawRatio(sRecoNuEnergy, sRecoNuEnergyVaried, pot_n,
-                                kOutVar + "reco_nu_energy.png", optDefault);
-  if (kPrintIntegrals) PrintIntegrals(r_reco, "Reco nu energy NO FILTERED", pot_n);
+  // // ************ NU RECO ENERGY
+  // const auto r_reco = DrawRatio(sRecoNuEnergy, sRecoNuEnergyVaried, pot_n,
+  //                               kOutVar + "reco_nu_energy.png", optDefault);
+  // if (kPrintIntegrals) PrintIntegrals(r_reco, "Reco nu energy NO FILTERED", pot_n);
 
   // ************ RECO ENERGY TOT vs SELECTED NUMU CC
   DrawOverlay(sRecoNuEnergy, sRecoNuEnergyNuMuCC,
-              "Nominal", "Selected SAND Inner Volume",
-              pot_n, kOutNom + "reco_energy_sel_SANDinnerVol.png");
+              "Nominal", "Selected SAND Inner Volume FV",
+              pot_n, kOutNom + "reco_energy_sel_SANDinnerVol_FV.png");
 
   // ************ NUMU CC RECO ENERGY
   RatioOpts optCC = optDefault;
-  if (kRunStatTests) optCC.statFile = kOutTests + "test-statistics-results-reco-energy-numuCC.txt";
+  if (kRunStatTests) optCC.statFile = kOutTests + "test-statistics-results-reco-energy-numuCC-FV.txt";
   const auto r_cc = DrawRatio(sRecoNuEnergyNuMuCC, sRecoNuEnergyNuMuCCVaried, pot_n,
-                              kOutVar + "reco_energy_numu_cc.png", optCC);
-  if (kPrintIntegrals) PrintIntegrals(r_cc, "Reco nu energy numuCC", pot_n);
+                              kOutVar + "reco_energy_numu_cc_FV.png", optCC);
+  if (kPrintIntegrals) PrintIntegrals(r_cc, "Reco nu energy numuCC FV", pot_n);
+
+  // ************ POT SCAN (NUMU CC RECO ENERGY): p-values vs POT with Poisson toys
+  if (kRunPOTScan) {
+    potscan::ScanOpts sopt;
+    const double pot_max = std::min(pot_n, pot_v);   // do not go beyond the MC statistics
+    sopt.pots = {1e15, 3e15, 1e16, 3e16, 1e17, 3e17, 1e18, 3e18, pot_max};
+    sopt.pThresholds = {0.05, 0.01};   // POT where the median p-value crosses these values
+    std::vector<std::pair<std::string, potscan::ScanResult>> scans;
+    scans.emplace_back("reco Enu", potscan::POTScan(sRecoNuEnergyNuMuCC, sRecoNuEnergyNuMuCCVaried, sopt,
+                                                    kOutTests + "pot_scan_reco_energy_numuCC_FV"));
+    scans.emplace_back("reco mu E", potscan::POTScan(sRecoMuonEnergy, sRecoMuonEnergyVaried, sopt,
+                                                     kOutTests + "pot_scan_reco_muon_energy_numuCC_FV"));
+    scans.emplace_back("reco mu p", potscan::POTScan(sRecoMuonRecoMomentum, sRecoMuonRecoMomentumVaried, sopt,
+                                                     kOutTests + "pot_scan_reco_muon_momentum_numuCC_FV"));
+    potscan::PrintCrossingsTable(scans);
+  }
 
   // ************ ENERGY RESOLUTION
   Draw1D(sEnergyRes, pot_n, kOutNom + "energy_res.png", kBlue);
 
   // ************ VERTICI RECO (nominale, numuCC)
   Draw2D(sRecoVtxPositionYZNuMuCC, pot_n, kOutNom + "reco_nu_vtx_posYZ_nominal_SANDinnerVol.png");
+
 
   // =========================================================================
   // Blocchi che erano commentati: ora sono UNA riga ciascuno.
