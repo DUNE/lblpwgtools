@@ -10,10 +10,14 @@ compile anything.
 Put paths of Hadron efficiency files in `FDCAFs.txt` file:
 
 ```bash
-ls -d "/pnfs/dune/persistent/path/to/inputs"/* | sed "s\/pnfs\root://fndca1.fnal.gov:1094/pnfs/fnal.gov/usr\g" > FDCAFs.txt
+ls -d "/pnfs/dune/persistent/path/to/inputs"/* > FDCAFs.txt
 ```
 
-Where this command changes the path so that the worker node can access the files.
+The job converts each `/pnfs/dune/...` path to the dCache https door
+(`https://fndcadoor.fnal.gov:2880/dune/...`) before copying it. Older lists with
+`root://fndca1.fnal.gov:1094/...` URLs still work: they are converted the same way.
+The job does not read over xrootd, because the UPS xrootd that dunetpc sets up
+cannot authenticate with tokens on current worker images.
 
 >[!WARNING]
 >Remember change code for on/off axis

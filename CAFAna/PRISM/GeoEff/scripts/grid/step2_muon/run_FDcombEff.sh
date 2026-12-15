@@ -79,12 +79,30 @@ export XRD_STREAMTIMEOUT=14400
 ifdh mkdir_p "${OUTDIR}" || { echo "Error creating or checking ${OUTDIR}"; exit 2; }
 echo "Finished checking outdir: ${OUTDIR}"
 
+# Read inputs over the dCache WebDAV door instead of xrootd. dunetpc (needed for
+# PyROOT) puts UPS xrootd v5_1_0 first in the environment, and its client cannot
+# load the image token plugin (libXrdSecztn v5.7.x): every root:// read fails with
+# "Auth failed". ifdh runs gfal for https with a clean environment.
+# Accepts root://fndca1..., /pnfs/dune/... and https://... entries.
+to_https() {
+  local f="$1"
+  case "$f" in
+    root://fndca1.fnal.gov:1094/pnfs/fnal.gov/usr/*)
+      echo "https://fndcadoor.fnal.gov:2880/${f#root://fndca1.fnal.gov:1094/pnfs/fnal.gov/usr/}" ;;
+    /pnfs/*)
+      echo "https://fndcadoor.fnal.gov:2880/${f#/pnfs/}" ;;
+    *)
+      echo "$f" ;;
+  esac
+}
+
 myinfile=""
 basefile=""
 inputfile=""
 (( LINE_N = ${PROCESS} + 1 ))
 
 for ifile in $(cat "${INPUT_DIR}/FDCAFs.txt" | head -${LINE_N} | tail -1); do
+  ifile="$(to_https "${ifile}")"
   myinfile="${myinfile} ${ifile}"
   basefile=$(basename $ifile)
   inputfile="${basefile%.root}"
@@ -96,7 +114,7 @@ if [ -z "${myinfile}" ]; then
   exit 2
 fi
 
-echo "Got xrootd url: $myinfile"
+echo "Got input url: $myinfile"
 
 echo "ifdh cp -D $myinfile ${_CONDOR_JOB_IWD}"
 if ! ifdh cp -D $myinfile ${_CONDOR_JOB_IWD}; then
