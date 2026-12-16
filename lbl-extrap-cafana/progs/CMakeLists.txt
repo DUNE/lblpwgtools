@@ -9,11 +9,13 @@ list(APPEND MACROS_TO_BUILD
 		FitFakeData.C
 		PlotFitResults.C
 		SelectionPlots.C
+		PlotExtrapPredictions.C
 )
 
 list(APPEND DUNE_STYLE_MACROS
 		PlotFitResults.C
 		SelectionPlots.C
+		PlotExtrapPredictions.C
 )
 
 # use external argparse
