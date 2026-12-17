@@ -82,6 +82,7 @@ N_THROWS=4096          # throws per event written by step 1 (used when FV_cut is
 OUTPUT_FILE="Output_FDGeoEff.root"
 EFF_TREE="effTreeND"   # step 1 output trees
 THROWS_TREE="ThrowsFD"
+SAVE_THROW_BLOCKS=False  # also write per-64-throw-block counts (throws-convergence studies)
 
 # Read FD CAF
 CAF_files = None
@@ -115,6 +116,14 @@ def processFiles(f):
     vtxX=std.vector('double')()
     nnContained_values =std.vector(std.vector('double'))()  # to store nnContained values for each event, detector, and vertex
     weightPmuon = std.vector(std.vector('double'))()  # to store Muon Prob values for each event, detector, and vertex for each passing throw
+    # Optional per-64-throw-block sums, one inner vector per (detector, vtx_x) entry,
+    # aligned with the efficiency vectors above. Dividing the sums over any subset
+    # of blocks by the matching n_fv sum gives the efficiency for that many throws.
+    blk_n_fv     = std.vector(std.vector('float'))()  # throws in the FV
+    blk_hadron   = std.vector(std.vector('float'))()  # hadron-contained throws in the FV
+    blk_muon     = std.vector(std.vector('float'))()  # sum of muon selected (contained+tracker) prob. in the FV
+    blk_combined = std.vector(std.vector('float'))()  # sum of combined (hadron x muon) prob. in the FV
+    blk_vectors  = (blk_n_fv, blk_hadron, blk_muon, blk_combined)
     tf=TFile.Open(output,"RECREATE")
     tree=TTree("event_data", "event_data")
     tree.Branch("hadron_selected_eff", effs)
@@ -125,6 +134,11 @@ def processFiles(f):
     tree.Branch("vtxX", vtxX)
     tree.Branch("muContained", nnContained_values)
     tree.Branch("weightPmuon", weightPmuon)
+    if SAVE_THROW_BLOCKS:
+        tree.Branch("throw_block_n_fv", blk_n_fv)
+        tree.Branch("throw_block_hadron", blk_hadron)
+        tree.Branch("throw_block_muon", blk_muon)
+        tree.Branch("throw_block_combined", blk_combined)
 
     # Add branch from FD CAF
     # # ND_OffAxis_Sim_mu_start_v_xyz_LAr = []
@@ -156,6 +170,7 @@ def processFiles(f):
         vtxX.clear()
         nnContained_values.clear()
         weightPmuon.clear()
+        for v in blk_vectors: v.clear()
         # ND_OffAxis_Sim_mu_start_v_xyz_LAr.clear()
         # ND_OffAxis_Sim_mu_start_p_xyz_LAr.clear()
         # # ND_OffAxis_Sim_mu_start_v_xyz_LAr = FD_sim_Results["ND_OffAxis_Sim_mu_start_v_xyz_LAr"]
@@ -165,6 +180,9 @@ def processFiles(f):
         # ND_E_vis_true_a = FD_sim_Results["ND_E_vis_true"]
         #print(cafTree['LepNuAngle'][i_event])
         print("len event: ",len(event))
+        if len(event) != len(LAr_position):
+            raise SystemExit("step 1 stored %d detector positions but nd_detector_positions_cm has %d: "
+                             "use the same list as in the step 1 fcl" % (len(event), len(LAr_position)))
         #for now only 1 det pos
         for det_pos in range(len(event)):
         # for det_pos in [0,14]: #14 is the last LAr position index
@@ -225,7 +243,14 @@ def processFiles(f):
                     effs_tracker.push_back(-1.)
                     effs_contained.push_back(-1.)
                     effs_combined.push_back(-1.)
+                    if SAVE_THROW_BLOCKS:
+                        # keep the block vectors aligned with effs: all blocks empty
+                        n_blk = len(event[det_pos][vtx_pos][0][0])
+                        for v in blk_vectors: v.push_back(std.vector('float')(n_blk, 0.))
                     continue
+
+                if SAVE_THROW_BLOCKS:
+                    for v in blk_vectors: v.push_back(std.vector('float')())
 
                 # if (det_pos==14): print("throw #; y pos (cm); z pos (cm); throw rotation angle (rad); contained eff; tracker eff; z-momentum (GeV/c)")
                 #throw_number=1
@@ -233,6 +258,7 @@ def processFiles(f):
                 # Hadronic veto bits are grouped into 64, to prevent processing overload for the neural network.
 
                 for i_bitfield, bitfield in enumerate(event[det_pos][vtx_pos][0][0]):
+                    prev_had, prev_mu, prev_comb = thisEff, thisEff_contained+thisEff_tracker, thisEff_combined
                     bitfield=np.array([bitfield], dtype=np.uint64) #Converts the 64 bit integer into "bit" array
                     bitfield=np.unpackbits(np.array(bitfield, dtype='>i8').view(np.uint8)) #unpackbits converts a 256-basevalue into an array of binary integers
                     bitfieldTemp=np.copy(bitfield)
@@ -409,6 +435,13 @@ def processFiles(f):
                         thisEff_contained+=np.sum(nnContained)
                         thisEff_combined+=np.sum(combinedEfficiency)
 
+                    if SAVE_THROW_BLOCKS:
+                        n_fv_blk = np.sum(slice_of_throws_FV) if FV_cut else len(bitfield)
+                        blk_n_fv.back().push_back(float(n_fv_blk))
+                        blk_hadron.back().push_back(float(thisEff - prev_had))
+                        blk_muon.back().push_back(float(thisEff_contained + thisEff_tracker - prev_mu))
+                        blk_combined.back().push_back(float(thisEff_combined - prev_comb))
+
                     #xz_angle=np.arctan(this_p[:,0]/this_p[:,2])
                     #yz_angle=np.arctan(this_p[:,1]/this_p[:,2])
                     # for i in range(64):
@@ -475,7 +508,7 @@ def processFiles(f):
 
 def configure(cfg, out=None):
     """Overwrite the module defaults with the run configuration."""
-    global FV_cut, LAr_position, FV_MIN, FV_MAX, N_THROWS, OUTPUT_FILE, EFF_TREE, THROWS_TREE
+    global FV_cut, LAr_position, FV_MIN, FV_MAX, N_THROWS, OUTPUT_FILE, EFF_TREE, THROWS_TREE, SAVE_THROW_BLOCKS
     FV_cut = cfg.get("fv_cut", FV_cut)
     FV_MIN = cfg.get("fv.min", FV_MIN)
     FV_MAX = cfg.get("fv.max", FV_MAX)
@@ -485,6 +518,9 @@ def configure(cfg, out=None):
     OUTPUT_FILE = out if out else cfg.get("output_file", OUTPUT_FILE)
     EFF_TREE = cfg.get("input_trees.eff", EFF_TREE)
     THROWS_TREE = cfg.get("input_trees.throws", THROWS_TREE)
+    SAVE_THROW_BLOCKS = bool(cfg.get("save_throw_blocks", SAVE_THROW_BLOCKS))
+    if len(LAr_position) == 0:
+        raise SystemExit("nd_detector_positions_cm must not be empty")
     if len(FV_MIN) != 3 or len(FV_MAX) != 3:
         raise SystemExit("fv.min and fv.max need 3 values (x, y, z)")
     model = cfg.get("muon_nn_model", "assets/muonEff30.nn")

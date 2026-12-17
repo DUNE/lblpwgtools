@@ -2,7 +2,8 @@
 
 echo "Running on $(hostname) at ${GLIDEIN_Site}. GLIDEIN_DUNESite = ${GLIDEIN_DUNESite}"
 
-OUTDIR=/pnfs/dune/scratch/users/${GRID_USER}/test/output_test
+# NDGEOEFF_OUTDIR (pass it with jobsub_submit -e NDGEOEFF_OUTDIR) overrides it.
+OUTDIR=${NDGEOEFF_OUTDIR:-/pnfs/dune/scratch/users/${GRID_USER}/test/output_test}
 
 echo "pwd: $(pwd)"
 echo "ls -l INPUT_TAR_DIR_LOCAL: ${INPUT_TAR_DIR_LOCAL}"

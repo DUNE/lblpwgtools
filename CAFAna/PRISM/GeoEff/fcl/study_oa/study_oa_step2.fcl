@@ -1,0 +1,10 @@
+# study_oa_step2.fcl -- step 2 for the off-axis position / number-of-throws study
+# Detector positions identical to study_oa_step1.fcl, and the per-64-throw
+# block sums written so that efficiencies for fewer throws can be rebuilt.
+#
+#   NDGEOEFF_FCL=fcl/study_oa/study_oa_step2.fcl bash scripts/grid/make_bundle.sh step2 ...
+
+#include "step2_MuonEff_FD.fcl"
+
+nd_detector_positions_cm: [0., -400., -1200., -2000., -2850.]
+save_throw_blocks: true

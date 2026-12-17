@@ -1,0 +1,10 @@
+# study_oa_step1.fcl -- step 1 for the off-axis position / number-of-throws study
+# Same as the default step 1, but with 5 ND-LAr detector positions spanning the
+# PRISM range: 0, -4, -12, -20 and -28.5 m. Keep the list identical in
+# study_oa_step2.fcl, since step 2 shifts the vertex x by these positions.
+#
+#   NDGEOEFF_FCL=fcl/study_oa/study_oa_step1.fcl bash scripts/grid/make_bundle.sh step1 ...
+
+#include "step1_FDGeoEff.fcl"
+
+nd_detector_positions_cm: [0., -400., -1200., -2000., -2850.]
