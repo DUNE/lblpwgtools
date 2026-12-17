@@ -116,13 +116,15 @@ def processFiles(f):
     vtxX=std.vector('double')()
     nnContained_values =std.vector(std.vector('double'))()  # to store nnContained values for each event, detector, and vertex
     weightPmuon = std.vector(std.vector('double'))()  # to store Muon Prob values for each event, detector, and vertex for each passing throw
-    # Optional per-64-throw-block sums, one inner vector per (detector, vtx_x) entry,
+    # Optional per-64-throw-block sums, one inner vector per (detector, vtx_x) entry
+    # (vector<vector<double>>: ROOT has no built-in dictionary for the float version,
+    # and autoloading one from the DUNE products crashes in the grid environment),
     # aligned with the efficiency vectors above. Dividing the sums over any subset
     # of blocks by the matching n_fv sum gives the efficiency for that many throws.
-    blk_n_fv     = std.vector(std.vector('float'))()  # throws in the FV
-    blk_hadron   = std.vector(std.vector('float'))()  # hadron-contained throws in the FV
-    blk_muon     = std.vector(std.vector('float'))()  # sum of muon selected (contained+tracker) prob. in the FV
-    blk_combined = std.vector(std.vector('float'))()  # sum of combined (hadron x muon) prob. in the FV
+    blk_n_fv     = std.vector(std.vector('double'))()  # throws in the FV
+    blk_hadron   = std.vector(std.vector('double'))()  # hadron-contained throws in the FV
+    blk_muon     = std.vector(std.vector('double'))()  # sum of muon selected (contained+tracker) prob. in the FV
+    blk_combined = std.vector(std.vector('double'))()  # sum of combined (hadron x muon) prob. in the FV
     blk_vectors  = (blk_n_fv, blk_hadron, blk_muon, blk_combined)
     tf=TFile.Open(output,"RECREATE")
     tree=TTree("event_data", "event_data")
@@ -246,11 +248,11 @@ def processFiles(f):
                     if SAVE_THROW_BLOCKS:
                         # keep the block vectors aligned with effs: all blocks empty
                         n_blk = len(event[det_pos][vtx_pos][0][0])
-                        for v in blk_vectors: v.push_back(std.vector('float')(n_blk, 0.))
+                        for v in blk_vectors: v.push_back(std.vector('double')(n_blk, 0.))
                     continue
 
                 if SAVE_THROW_BLOCKS:
-                    for v in blk_vectors: v.push_back(std.vector('float')())
+                    for v in blk_vectors: v.push_back(std.vector('double')())
 
                 # if (det_pos==14): print("throw #; y pos (cm); z pos (cm); throw rotation angle (rad); contained eff; tracker eff; z-momentum (GeV/c)")
                 #throw_number=1
