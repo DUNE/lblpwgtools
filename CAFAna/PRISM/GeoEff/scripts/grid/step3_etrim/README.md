@@ -21,12 +21,27 @@ the binaries only need OscLib/ROOT from CVMFS at run time.
 >Do not bundle the binaries from the full CAFAna build: they link the CAFAna
 >shared libraries, which are not shipped. `make_bundle.sh` refuses them.
 
-Write input file paths into `.txt` files:
+Write input file paths into `.txt` files. Job N reads line N of both lists, so
+the lists must pair up: the step 2 output of a step 1 file is
+`<step 1 basename>_MuCombinedEff.root`. Build the muon list from the hadron list
+so the pairing is guaranteed:
 
 ```bash
-ls -d "/pnfs/dune/persistent/users/path/to/hadron/files"/* | sed "s\/pnfs\root://fndca1.fnal.gov:1094/pnfs/fnal.gov/usr\g" > myOutputFDGeoEffHadron.txt
-ls -d "/pnfs/dune/persistent/users/path/to/muon/files"/* | sed "s\/pnfs\root://fndca1.fnal.gov:1094/pnfs/fnal.gov/usr\g" > myOutputFDGeoEffMu.txt
+HAD=/pnfs/dune/persistent/users/path/to/hadron/files
+MU=/pnfs/dune/persistent/users/path/to/muon/files
+: > myOutputFDGeoEffHadron.txt; : > myOutputFDGeoEffMu.txt
+for f in "${HAD}"/*.root; do
+  b=$(basename "$f" .root)
+  [ -f "${MU}/${b}_MuCombinedEff.root" ] || { echo "no muon file for $b"; continue; }
+  echo "$f" >> myOutputFDGeoEffHadron.txt
+  echo "${MU}/${b}_MuCombinedEff.root" >> myOutputFDGeoEffMu.txt
+done
 ```
+
+The job copies both files to the worker over the dCache https door before
+running the app; older lists with `root://fndca1.fnal.gov:1094/...` URLs are
+converted the same way. Reading directly over xrootd fails on current worker
+images (the UPS xrootd that ROOT brings cannot authenticate with tokens).
 
 Create the runtime bundle:
 

@@ -5,6 +5,9 @@
 source /cvmfs/dune.opensciencegrid.org/products/dune/setup_dune.sh
 
 setup ifdhc
+# dunetpc provides PyROOT and Python 3.9 for make_tree_fd.py. It also brings UPS
+# xrootd v5_1_0, which cannot do token auth with the grid image's plugins, so
+# run_FDcombEff.sh moves files over https rather than root://.
 setup dunetpc v09_41_00_02 -q e20:prof
 setup gcc v9_3_0
 
