@@ -1160,7 +1160,9 @@ int main(int argc, char** argv)
           ND_OffAxis_Unrotated_Sim_hadronic_hit.emplace_back(ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz);
           ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz.clear();
         }
-        ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_vtx.emplace_back(ND_OffAxis_Unrotated_Sim_hadronic_hit);
+        // Per-hit copies for every (position, vtx) are only written with verbosity.ntuple;
+        // keeping them otherwise costs ~N_pos*N_vtx copies of the hits (OOM with several positions)
+        if (ntupleVerbose) ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_vtx.emplace_back(ND_OffAxis_Unrotated_Sim_hadronic_hit);
         //
         //------------------------------------------------------------------------------
         //------------------------------------------------------------------------------
@@ -1283,7 +1285,7 @@ int main(int argc, char** argv)
           } // end if hadron deposit outside FD active region
           ND_OffAxis_Sim_hadronic_hit_xyz.clear();
         } // end hadron hit loop
-        ND_OffAxis_Sim_hadronic_hit_xyz_vtx.emplace_back(ND_OffAxis_Sim_hadronic_hit);
+        if (ntupleVerbose) ND_OffAxis_Sim_hadronic_hit_xyz_vtx.emplace_back(ND_OffAxis_Sim_hadronic_hit);
 
         // if(vetoEnergyFDatND_float > 30)
         //cout << "i_ND_off_axis_pos: " << i_ND_off_axis_pos << ", i_vtx_vx: " << i_vtx_vx << ", Ev: " << ND_Gen_numu_E << ", W: "<< ND_W << endl;
@@ -1558,7 +1560,7 @@ int main(int argc, char** argv)
       ND_OffAxis_Unrotated_Sim_mu_end_v_xyz_vtx.clear();
       ND_OffAxis_Unrotated_Sim_mu_start_p_xyz_LAr.emplace_back(ND_OffAxis_Unrotated_Sim_mu_start_p_xyz_vtx);
       ND_OffAxis_Unrotated_Sim_mu_start_p_xyz_vtx.clear();
-      ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_LAr.emplace_back(ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_vtx);
+      if (ntupleVerbose) ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_LAr.emplace_back(std::move(ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_vtx));
       ND_OffAxis_Unrotated_Sim_hadronic_hit_xyz_vtx.clear();
 
       ND_OffAxis_Sim_mu_start_v_xyz_LAr.emplace_back(ND_OffAxis_Sim_mu_start_v_xyz_vtx);
@@ -1569,7 +1571,7 @@ int main(int argc, char** argv)
       ND_OffAxis_Sim_mu_start_p_xyz_vtx.clear();
       ND_OffAxis_Sim_mu_start_E_xyz_LAr.emplace_back(ND_OffAxis_Sim_mu_start_E_xyz_vtx);
       ND_OffAxis_Sim_mu_start_E_xyz_vtx.clear();
-      ND_OffAxis_Sim_hadronic_hit_xyz_LAr.emplace_back(ND_OffAxis_Sim_hadronic_hit_xyz_vtx);
+      if (ntupleVerbose) ND_OffAxis_Sim_hadronic_hit_xyz_LAr.emplace_back(std::move(ND_OffAxis_Sim_hadronic_hit_xyz_vtx));
       ND_OffAxis_Sim_hadronic_hit_xyz_vtx.clear();
 
       hadron_throw_result_LAr.emplace_back(hadron_throw_result_vtx);
