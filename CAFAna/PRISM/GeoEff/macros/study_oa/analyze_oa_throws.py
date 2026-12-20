@@ -200,7 +200,15 @@ class Accumulator:
                 e0 = eff[:, 0]
                 s0 = np.sqrt((B - 1) / B * np.nansum(
                     (eff_jk[:, 0] - np.nanmean(eff_jk[:, 0], -1, keepdims=True)) ** 2, -1))
-                good = (S_N[:, 0] > 0) & (r >= 0) & (s0 > 0)
+                # Error floor: the binomial error of a Jeffreys estimate with no passes,
+                # p = 0.5/(N+1). Without it the jackknife error collapses (~1e-7) when the
+                # efficiency is near 0 or 1, e.g. one hadron-passing throw with a tiny muon
+                # probability, while an independent run can differ by ~1e-4.
+                n0 = S_N[:, 0]
+                p_fl = 0.5 / (n0 + 1.)
+                s_fl = np.sqrt(p_fl * (1. - p_fl) / np.where(n0 > 0, n0, 1.))
+                s0 = np.maximum(s0, s_fl)
+                good = (n0 > 0) & (r >= 0)
                 dd = (e0 - r)[good]
                 self.seed_delta[t].append(dd)
                 self.seed_pull[t].append(dd / (np.sqrt(2.) * s0[good]))
@@ -365,7 +373,9 @@ def write_outputs(acc, outdir):
             h.Write(); keep.append(h)
             c.Clear(); h.Draw(); c.Print(pdf)
             lines.append("| %s | %d | %+.5f | %+.3f | %.3f |" % (t, len(p), d.mean(), p.mean(), p.std()))
-        lines += ["", "Pull uses sqrt(2) x the jackknife error of this run for the difference of two independent runs.", ""]
+        lines += ["", "Pull uses sqrt(2) x the jackknife error of this run for the difference of two independent runs.",
+                  "The error has a floor: the binomial error with no passes, sqrt(p(1-p)/N) with p = 0.5/(N+1)",
+                  "(~1.8e-4 for 4000 throws). It only matters for efficiencies near 0 or 1.", ""]
 
     c.Print(pdf + "]")
     rf.Close()
