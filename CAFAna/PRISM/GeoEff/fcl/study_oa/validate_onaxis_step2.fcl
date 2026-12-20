@@ -1,0 +1,9 @@
+# validate_onaxis_step2.fcl -- step 2 for the on-axis validation of the FHiCL
+# branch: same detector position as the default step 1 fcl ([0.] cm), and the
+# per-block throw sums written, which the analysis checks against the stored
+# efficiencies.
+
+#include "step2_MuonEff_FD.fcl"
+
+nd_detector_positions_cm: [0.]
+save_throw_blocks: true

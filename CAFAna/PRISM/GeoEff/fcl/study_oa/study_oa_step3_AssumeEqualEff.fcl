@@ -1,0 +1,8 @@
+# study_oa_step3_AssumeEqualEff.fcl -- step 3 Osc (AssumeEqualEffAtAllOA app)
+# for the off-axis study: the on-axis efficiency applied at the same 5 positions
+# as the study scan. The inputs must be ON-AXIS ONLY step 1/2 outputs: this app
+# assumes a single detector position per event.
+
+#include "step3_Etrim_Osc.fcl"
+
+nd_detector_positions_m: [0., -4., -12., -20., -28.5]
