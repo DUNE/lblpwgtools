@@ -1,11 +1,27 @@
-void PlotAllOAPosWithCAFLikeCutClean(){
+// Final step of the GeoEff chain: compare all FD events translated to the ND (summed
+// step 3 output, from SumEtrimHistos.C) with the PRISM ND linear combination.
+//
+//   geoEffFileName  summed step 3 histograms (SumEtrimHistos.C output)
+//   prismFileName   PRISM prediction with the same oscillation hypothesis
+//   oscillated      true: compare with the oscillated FD spectrum (Oschist_EnuFDEnergy),
+//                   false: the unoscillated one (hist_EnuFDEnergy)
+//   outPrefix       if not empty, write <outPrefix>.pdf (all canvases) and <outPrefix>.root
+//
+//   root -l -b -q 'macros/step3_etrim/PlotAllOAPosWithCAFLikeCutClean.C("summed.root", "data/step3/PRISMPred_EdepWithNeutronEnergy_NoSysts_WithOsc_FlatRunPlan.root", true, "final_spectra")'
+void PlotAllOAPosWithCAFLikeCutClean(
+	TString geoEffFileName = "AllOAPosWithFDEvRateForEtrue_EtrimSummed_histograms_NoCoeffsApplied_WithOscillatedSpectrum_CAFLikeWeight_2Dhistograms_withWeightPmuonChange.root",
+	TString prismFileName = "data/step3/PRISMPred_EdepWithNeutronEnergy_NoSysts_WithOsc_FlatRunPlan.root",
+	bool oscillated = true,
+	TString outPrefix = ""){
 
 	//this is the file obtained at the very end of geoEff analysis
 	//i.e after having run FDHadronGeoEff, FDMuonGeoEff and the Etrim Analysis and after we summed together each individual file obtained after Etrim analysis
 	// shortly this file contains ALL FDevents (obtained from all available ntuples) translated to ND with hadron and geo eff applied and all of the analysis cuts (like CAFLikeWeight, FDEventRateAtND etc)
-	TFile* FileGeoEff = new TFile("AllOAPosWithFDEvRateForEtrue_EtrimSummed_histograms_NoCoeffsApplied_WithOscillatedSpectrum_CAFLikeWeight_2Dhistograms_withWeightPmuonChange.root", "READ");
-	//replace the file with the "with oscillations" file if interested in the oscillated scenario
+	TFile* FileGeoEff = new TFile(geoEffFileName, "READ");
+	if (!FileGeoEff || FileGeoEff->IsZombie()) { std::cerr << "Cannot open " << geoEffFileName << std::endl; return; }
 	FileGeoEff->cd();
+	gStyle->SetOptStat(0);
+	const double xMaxPlot = 10.; // GeV: the last energy bin goes to 120 GeV and squeezes the plots
 
 	TH2D* SelectedEvGeoEff = (TH2D*) FileGeoEff->Get("SelectedEventsTwoDHisto_FDEvt_0");
 	SelectedEvGeoEff->SetDirectory(0);
@@ -14,8 +30,8 @@ void PlotAllOAPosWithCAFLikeCutClean(){
 	AllThrowsGeoEff->SetDirectory(0);
 
 
-	TH1D* AllGenEvGeoEffTrueE = (TH1D*) FileGeoEff->Get("Oschist_EnuFDEnergy");
-	//===replace Get("hist_EnuFDEnergy" with Get("Oschist_EnuFDEnergy") if you are interested in the "oscillated scenario "
+	// FD true neutrino energy spectrum: oscillated or not, matching the PRISM prediction
+	TH1D* AllGenEvGeoEffTrueE = (TH1D*) FileGeoEff->Get(oscillated ? "Oschist_EnuFDEnergy" : "hist_EnuFDEnergy");
 	AllGenEvGeoEffTrueE->SetDirectory(0);
 
 	//these are the edges used for the energy binning : we have same binning in PRISM and in the file obtained from GeoEff for reco (VisEtrim) energy, and we would want to keep same binning for any energy plotting:
@@ -62,7 +78,8 @@ void PlotAllOAPosWithCAFLikeCutClean(){
 
 
 	//this is the file with the PRISM Prediction, i.e what we want to be able to match with. //NoOsc: "PRISMPred_ERecFromDepWithNeutronEnergyAndTrueEmu_NoSysts_NoOsc_FlatRunPlan_AllOAPos_correcPerFileWeight_NDEffVsEreco.root"
-	TFile* PRISMFile = new TFile("PRISMPred_EdepWithNeutronEnergy_NoSysts_WithOsc_FlatRunPlan.root", "READ");
+	TFile* PRISMFile = new TFile(prismFileName, "READ");
+	if (!PRISMFile || PRISMFile->IsZombie()) { std::cerr << "Cannot open " << prismFileName << std::endl; return; }
 	PRISMFile->cd();
 	// this is the ND Data at 293kA after Nd background has been subtracted
 	TH2D* SelectedEvPRISM = (TH2D*) PRISMFile->Get("numu_EvMatch_nom/FD_nu_numu/NDDataCorr2D_293kA");
@@ -194,6 +211,8 @@ void PlotAllOAPosWithCAFLikeCutClean(){
 	cout<<" int sel ev: "<<SelectedEvGeoEff->Integral()<<" integral nd lin comb: "<<PRISMDataTimesCoeff->Integral()<<endl;
 
 	// SelectedEvTimesCoeffGeoEffVsE->Draw("hist");
+	SelectedEvGeoEffVsE->GetXaxis()->SetRangeUser(0, xMaxPlot);
+	SelectedEvGeoEffVsE->SetTitle("Selected events vs E_{vis, trim};E_{vis, trim} [GeV];normalised");
 	SelectedEvGeoEffVsE->Draw("hist");
 	PRISMDataTimesCoeff->Draw("histsames");
 
@@ -210,6 +229,7 @@ void PlotAllOAPosWithCAFLikeCutClean(){
 	TCanvas* FDTrueEnergyCanas = new TCanvas("FDTrueEnergyCanas","FDTrueEnergyCanas");
 	FDTargetSpectrumETrue->SetLineColor(kGreen -6);
 	FDTargetSpectrumETrue->SetLineWidth(2);
+	FDTargetSpectrumETrue->GetXaxis()->SetRangeUser(0, xMaxPlot);
 	FDTargetSpectrumETrue->Draw("hist");
 	TrueEnuGeoEffSameBins->SetLineColor(kOrange);
 	TrueEnuGeoEffSameBins->Draw("histsames");
@@ -259,4 +279,35 @@ void PlotAllOAPosWithCAFLikeCutClean(){
 
 
 
+
+	//===ratio of the final spectra: GeoEff / ND linear combination (both normalised to unit integral above)
+	TCanvas* CanvasSelEvRatio = new TCanvas("CanvasSelEvRatio", "CanvasSelEvRatio");
+	TH1D* RatioGeoEffOverLinComb = (TH1D*) SelectedEvGeoEffVsE->Clone("RatioGeoEffOverLinComb");
+	RatioGeoEffOverLinComb->SetDirectory(0);
+	RatioGeoEffOverLinComb->Divide(PRISMDataTimesCoeff);
+	RatioGeoEffOverLinComb->SetTitle("GeoEff / ND Lin Combined;E_{vis, trim} [GeV];ratio");
+	RatioGeoEffOverLinComb->GetYaxis()->SetRangeUser(0.5, 1.5);
+	RatioGeoEffOverLinComb->GetXaxis()->SetRangeUser(0, xMaxPlot);
+	RatioGeoEffOverLinComb->Draw("hist");
+
+	if (outPrefix.Length() > 0) {
+		std::vector<TCanvas*> canvases = {CanvasSelEvVsE, CanvasSelEvRatio, FDTrueEnergyCanas, Canvas2DEventsGeoEff,
+		                                  Canvas2dPRISM, CanvasCoeff, CanvasEffs, CanvasEffsRatio};
+		TString pdf = outPrefix + ".pdf";
+		for (size_t i = 0; i < canvases.size(); ++i) {
+			TString opt = (i == 0) ? "(" : (i + 1 == canvases.size() ? ")" : "");
+			canvases[i]->Print(pdf + opt, Form("Title:%s", canvases[i]->GetName()));
+		}
+		TFile out(outPrefix + ".root", "RECREATE");
+		// several of these are clones with the same name: write them under explicit names
+		std::vector<std::pair<TObject*, const char*>> objs = {
+			{SelectedEvGeoEffVsE, "SelectedEvGeoEffVsE"}, {PRISMDataTimesCoeff, "PRISMDataTimesCoeff"},
+			{RatioGeoEffOverLinComb, "RatioGeoEffOverLinComb"}, {TrueEnuGeoEffSameBins, "TrueEnuGeoEffSameBins"},
+			{FDTargetSpectrumETrue, "FDTargetSpectrumETrue"}, {LinCombMatchSpectrumETrue, "LinCombMatchSpectrumETrue"},
+			{SelectedEvGeoEff, "SelectedEvGeoEff"}, {AllThrowsGeoEff, "AllThrowsGeoEff"},
+			{effSelOverGenGeoEff, "EffSelOverGenGeoEff"}, {GeoEffOVerPRISMEffRatio, "GeoEffOverPRISMEffRatio"}};
+		for (auto& [o, name] : objs) o->Write(name);
+		out.Close();
+		std::cout << "Wrote " << pdf << " and " << outPrefix << ".root" << std::endl;
+	}
 }
