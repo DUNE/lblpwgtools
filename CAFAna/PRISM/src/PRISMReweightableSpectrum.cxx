@@ -88,7 +88,7 @@ namespace ana {
     if(fPOT && rhs.fPOT){
       // Scale by POT when possible
       fMat += rhs.fMat * sign*fPOT/rhs.fPOT;
-      fMatSumSq += rhs.fMatSumSq * sign*fPOT/rhs.fPOT;
+      fMatSumSq += rhs.fMatSumSq * std::pow(fPOT/rhs.fPOT, 2);
 
       if(fLivetime && rhs.fLivetime){
         // If POT/livetime ratios match, keep regular lifetime, otherwise zero
@@ -108,7 +108,7 @@ namespace ana {
     if(fLivetime && rhs.fLivetime){
       // Scale by livetime, the only thing in common
       fMat += rhs.fMat * sign*fLivetime/rhs.fLivetime;
-      fMatSumSq += rhs.fMatSumSq * sign*fLivetime/rhs.fLivetime;
+      fMatSumSq += rhs.fMatSumSq * std::pow(fLivetime/rhs.fLivetime, 2);
 
       if(!fPOT && rhs.fPOT){
         // If the RHS has a POT and we don't, copy it in (suitably scaled)
