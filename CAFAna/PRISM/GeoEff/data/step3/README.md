@@ -17,5 +17,16 @@ build/bin/NtupleOutVetoAndTrimE_AssumeEqualEffAtAllOA_NOOscSpectrumNOCAFAna_FDRa
 With the full CAFAna build, the executables are on your `PATH` after sourcing
 `CAFAnaEnv.sh`, so you can drop the `build/bin/` prefix.
 
-The `*.root` files here are ignored by git (`CAFAna/.gitignore`), so they have to
-be copied in by hand.
+Tracked inputs (force-added; `*.root` is otherwise ignored by `CAFAna/.gitignore`):
+
+| File | Used by |
+|---|---|
+| `FileWithCoeffsNuMu.root` | step 3 apps with oscillations, AllOAPos (PRISM coefficients) |
+| `FileWithCoeffsNuMuNoOscFlatRunPlan.root` | step 3 app without oscillations |
+| `Splines_FDEventRateAtND.root` | FD event rate at ND vs off-axis position, in (E_lep, E_had) bins |
+| `Splines_FDEventRateAtND_ETrue.root` | the same in true E_nu bins (weight of the main spectra) |
+| `FileWithCoeffsNuMuNoOsc.root` | `macros/step3_etrim/PlotCoefficients.C` |
+| `PRISMPred_*.root` | reference PRISM predictions for `macros/step3_etrim/PlotAllOAPosWithCAFLikeCutClean.C` |
+
+Any other `*.root` here is a step 3 output and stays untracked. To add a new input,
+use `git add -f`.
