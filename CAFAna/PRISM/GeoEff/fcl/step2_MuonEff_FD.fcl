@@ -1,0 +1,39 @@
+# step2_MuonEff_FD.fcl -- app/make_tree_fd.py (step 2, muon/combined efficiency of FD events)
+#
+#   python3 app/make_tree_fd.py --fcl fcl/step2_MuonEff_FD.fcl [--out file.root] <step 1 output>
+#
+# The defaults reproduce the previously hard-coded behaviour.
+
+#include "GeoEffCommon.fcl"
+
+# Step 1 output trees
+input_trees: {
+  eff:    "effTreeND"
+  throws: "ThrowsFD"
+}
+
+# Output (--out on the command line overrides it).
+# NOTE: same name as the step 1 output; use --out to keep both.
+output_file: "Output_FDGeoEff.root"
+
+# Trained muon selection network, relative to app/ unless absolute
+muon_nn_model: "assets/muonEff30.nn"
+
+# ND-LAr detector off-axis positions [cm], one per detector position stored
+# by step 1. The vertex x is shifted by this before the FV check.
+# NOTE: step 1 uses nd_detector_positions_cm: [0.] by default, so with
+#       [-3000.] here the shifted vertices fall outside the FV. Previously
+#       commented-out choices: [-2800., -1400., 0.] and
+#       [-2800., -2575., ..., -175., 0.] in 225/175 cm steps.
+nd_detector_positions_cm: [-3000.]
+
+# Count only throws inside the FV (otherwise all n_throws are used)
+fv_cut: true
+# NOTE: |x| < 300 cm here, while steps 1 and 3 use the -200 < x < 200 cm FV
+#       (geoeff_nd_fv); this has always differed.
+fv: {
+  min: [-300., -100.,  50.]
+  max: [ 300.,  100., 350.]
+}
+
+n_throws: @local::geoeff_n_throws

@@ -133,8 +133,13 @@ if [ ${#root_files[@]} -eq 0 ]; then
   exit 2
 fi
 
-echo "python3 ${BUNDLE_DIR}/app/make_tree_fd.py ${root_files[*]}"
-"${PYTHON3}" "${BUNDLE_DIR}/app/make_tree_fd.py" "${root_files[@]}"
+# Run configuration: a custom fcl packed by make_bundle.sh (NDGEOEFF_FCL) is
+# fcl/job.fcl, otherwise the shipped default for this step.
+FCL="${BUNDLE_DIR}/fcl/job.fcl"
+[ -f "${FCL}" ] || FCL="${BUNDLE_DIR}/fcl/step2_MuonEff_FD.fcl"
+echo "Using fcl: ${FCL}"
+echo "python3 ${BUNDLE_DIR}/app/make_tree_fd.py --fcl ${FCL} --out Output_FDGeoEff.root ${root_files[*]}"
+"${PYTHON3}" "${BUNDLE_DIR}/app/make_tree_fd.py" --fcl "${FCL}" --out Output_FDGeoEff.root "${root_files[@]}"
 LAR_RESULT=$?
 
 if [ $LAR_RESULT -ne 0 ]; then

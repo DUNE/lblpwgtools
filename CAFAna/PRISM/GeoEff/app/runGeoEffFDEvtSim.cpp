@@ -39,12 +39,13 @@ using namespace std;
 
 // Include customized functions and constants
 #include "step1_helpers.h"
+// FHiCL run configuration (--fcl), see fcl/step1_FDGeoEff.fcl
+#include "GeoEffConfig.h"
 
-// Pick six evenly spaced points in each non-dead region
-vector<double> generatePoints(double start)
+// Pick npoints evenly spaced points (default: six, 7 cm apart) in each non-dead region
+vector<double> generatePoints(double start, double step = 7.0, int npoints = 6)
 {
   vector<double> points;
-  double step = 7.0; // Interval between points
   double current;
 
   if (start == -300) {
@@ -55,7 +56,7 @@ vector<double> generatePoints(double start)
       current = start + step; // Regular start
   }
 
-  for (int i = 0; i < 6; ++i) {
+  for (int i = 0; i < npoints; ++i) {
       points.push_back(current + i * step);
   }
   return points;
@@ -75,19 +76,71 @@ int main(int argc, char** argv)
   string inFname;
   int seed;
 
-  if ( (argc > 3) or (argc == 1) ){
-    cout << "Usage: ./runGeoEffFDEvtSim inputFDntuple (seed)" << endl;
+  // Run configuration: --fcl <file> (optional). Every value defaults to the
+  // previously hard-coded one, see fcl/step1_FDGeoEff.fcl.
+  const string usage = "Usage: ./runGeoEffFDEvtSim [--fcl step1_FDGeoEff.fcl] [--seed N] [--out file.root] inputFDntuple (seed)";
+  geoeff::Config cfg;
+  geoeff::Args args = geoeff::ParseArgs(argc, argv, cfg, usage);
+
+  if ( args.positional.empty() || args.positional.size() > 2 ){
+    cout << usage << endl;
     exit(-1);
-  } else if(argc == 2){
-    inFname = string(argv[1]);
-    random_device rd; // generate random seed number
-    seed = rd();
+  }
+  inFname = args.positional[0];
+  if ( args.positional.size() == 2 ) {
+    seed = atoi(args.positional[1].c_str()); //turn char into int, use the input number as seed
+  } else if ( args.has_seed ) {
+    seed = args.seed;
   } else {
-    inFname = string(argv[1]);
-    seed = atoi(argv[2]); //turn char into int, use the input number as seed
+    long cfg_seed = cfg.Get<long>("seed", -1); // -1: random
+    if ( cfg_seed < 0 ) {
+      random_device rd; // generate random seed number
+      seed = rd();
+    } else {
+      seed = cfg_seed;
+    }
   }
 
   cout << "seed: " << seed << endl;
+
+  // Overwrite the defaults from step1_helpers.h with the run configuration
+  verbose          = cfg.Get<bool>("verbosity.verbose",   verbose);
+  myfileVerbose    = cfg.Get<bool>("verbosity.myfile",    myfileVerbose);
+  throwfileVerbose = cfg.Get<bool>("verbosity.throwfile", throwfileVerbose);
+  hadronhitVerbose = cfg.Get<bool>("verbosity.hadronhit", hadronhitVerbose);
+  ntupleVerbose    = cfg.Get<bool>("verbosity.ntuple",    ntupleVerbose);
+
+  N_throws = cfg.Get<unsigned long>("n_throws", N_throws);
+  if ( N_throws == 0 || N_throws % 64 ) {
+    cerr << "[ERROR] n_throws must be a positive multiple of 64, got " << N_throws << endl;
+    exit(1);
+  }
+  auto setBox = [&cfg](const string &key, float *box, const char *what) {
+    vector<float> v = cfg.Get<vector<float>>(key, vector<float>(box, box + 3));
+    if ( v.size() != 3 ) {
+      cerr << "[ERROR] " << key << " (" << what << ") needs 3 values (x, y, z)" << endl;
+      exit(1);
+    }
+    std::copy(v.begin(), v.end(), box);
+  };
+  setBox("nd_fv.min", ND_FV_min, "ND fiducial volume");
+  setBox("nd_fv.max", ND_FV_max, "ND fiducial volume");
+  setBox("fd_fv.min", FD_FV_min, "FD fiducial volume");
+  setBox("fd_fv.max", FD_FV_max, "FD fiducial volume");
+
+  const string input_tree     = cfg.Get<string>("input_tree", "MyEnergyAnalysis/MyTree");
+  const string output_file    = args.out.empty() ? cfg.Get<string>("output_file", "Output_FDGeoEff.root") : args.out;
+  const string datacheck_file = cfg.Get<string>("datacheck_file", "Output_FDGeoEff_DataCheck.txt");
+  const unsigned int throw_renewal_period = cfg.Get<unsigned int>("throw_renewal_period", 100);
+  const float veto_size_cm    = cfg.Get<float>("veto.size_cm", 30.);    // veto region size from the active-volume edge
+  const float veto_energy_MeV = cfg.Get<float>("veto.energy_MeV", 30.); // veto energy threshold
+  const int   lepton_pdg      = cfg.Get<int>("selection.lepton_pdg", 13);
+  const bool  cc_only         = cfg.Get<bool>("selection.cc_only", true);
+  if ( throw_renewal_period == 0 ) {
+    cerr << "[ERROR] throw_renewal_period must be > 0" << endl;
+    exit(1);
+  }
+  cout << "output file: " << output_file << endl;
 
   //------------------------------------------------------------------------------
   //------------------------------------------------------------------------------
@@ -95,7 +148,7 @@ int main(int argc, char** argv)
   //
   // 0. FD: read event from FD MC ntuple: before earth curvature rotation
   //
-  TChain *t = new TChain("MyEnergyAnalysis/MyTree");
+  TChain *t = new TChain(input_tree.c_str());
   // Ntuple path on FNAL dunegpvm machine
   t->Add(inFname.c_str());
 
@@ -204,7 +257,7 @@ int main(int argc, char** argv)
   //------------------------------------------------------------------------------
   //
   // Choose ND_Lar detector and vtx within ND_LAr positions
-  vector<double> ND_LAr_dtctr_pos_vec = {0}; // {-175, -200, -400, -575, -800, -975, -1200, -1375, -1600, -1775, -2000, -2175, -2400, -2575, -2625, -2800, -2825, -2850};      // unit: cm, ND LAr detector off-axis choices for each FD evt
+  vector<double> ND_LAr_dtctr_pos_vec = cfg.Get<vector<double>>("nd_detector_positions_cm", {0}); // default {0}, previously: {-175, -200, -400, -575, -800, -975, -1200, -1375, -1600, -1775, -2000, -2175, -2400, -2575, -2625, -2800, -2825, -2850};      // unit: cm, ND LAr detector off-axis choices for each FD evt
   vector<double> ND_vtx_vx_vec;             // unit: cm, vtx x choices for each FD evt in ND_Lar volume
   vector<double> ND_OffAxis_pos_vec;        // unit: cm, Off-Axis pos = ND_LAr_dtctr_pos_vec + ND_vtx_vx_vec;
 
@@ -304,15 +357,25 @@ int main(int argc, char** argv)
   //     {102.85, 151.85}, {154.45, 203.45}, {204.95, 253.95}, {256.55, 300}
   // };
   //for NDFV -200, 200
-  vector<pair<double, double>> non_dead_regions = {
+  vector<vector<double>> non_dead_regions_cfg = cfg.Get<vector<vector<double>>>("vtx_x.non_dead_regions_cm", {
       {-203.45, -154.45}, {-151.85, -102.85},
       {-101.35, -52.35}, {-49.75, -0.75}, {0.75, 49.75}, {52.35, 101.35},
       {102.85, 151.85}, {154.45, 203.45}
-  };
+  });
+  vector<pair<double, double>> non_dead_regions;
+  for (const auto& region : non_dead_regions_cfg) {
+      if (region.size() != 2) {
+        cerr << "[ERROR] vtx_x.non_dead_regions_cm entries must be [start, end] pairs" << endl;
+        exit(1);
+      }
+      non_dead_regions.emplace_back(region[0], region[1]);
+  }
+  const double vtx_x_step_cm   = cfg.Get<double>("vtx_x.step_cm", 7.0);
+  const int    vtx_x_npoints   = cfg.Get<int>("vtx_x.points_per_region", 6);
 
   // Iterate over each non-dead region and generate points
   for (const auto& region : non_dead_regions) {
-      auto points = generatePoints(region.first);
+      auto points = generatePoints(region.first, vtx_x_step_cm, vtx_x_npoints);
       // std::cout << "Points between " << region.first << " and " << region.second << ": ";
       for (auto point : points) {
           std::cout << point << " ";
@@ -685,10 +748,10 @@ int main(int argc, char** argv)
   // Rotate w.r.t. neutrino direction, rather than fixed beam direction
   eff->setUseFixedBeamDir(false);
 
-  // 30 cm veto
-  eff->setVetoSizes(vector<float>(1, 30.));
-  // 30 MeV
-  eff->setVetoEnergyThresholds(vector<float>(1, 30.));
+  // veto size [cm] (default 30 cm)
+  eff->setVetoSizes(vector<float>(1, veto_size_cm));
+  // veto energy threshold [MeV] (default 30 MeV)
+  eff->setVetoEnergyThresholds(vector<float>(1, veto_energy_MeV));
 
   // Active detector dimensions for ND
   eff->setActiveX(NDActiveVol_min[0], NDActiveVol_max[0]);
@@ -725,7 +788,7 @@ int main(int argc, char** argv)
   //
   // Add output txt file
   ofstream myfile;
-   myfile.open ("Output_FDGeoEff_DataCheck.txt");
+   myfile.open (datacheck_file.c_str());
 
   //
   // Calculate FD eff
@@ -766,9 +829,9 @@ int main(int argc, char** argv)
     if ( FD_Sim_nMu == 0 || FD_Sim_n_hadronic_Edep_b == 0 ) continue;
     if (myfileVerbose) myfile << "FD_Sim_n_hadronic_Edep_b: " << FD_Sim_n_hadronic_Edep_b <<"\n";
     if (throwfileVerbose) myfile << "FD_Sim_n_hadronic_Edep_b: " << FD_Sim_n_hadronic_Edep_b <<"\n";
-    if ( FD_CCNC_truth == 1) continue;   // only use CC events
+    if ( cc_only && FD_CCNC_truth == 1) continue;   // only use CC events
     // if ( FD_neuPDG != 14 ) continue;       // only use muon nu as interacting nu for FHC mode
-    if ( FD_LepPDG != 13 ) continue;       // only use muon as final state lep
+    if ( FD_LepPDG != lepton_pdg ) continue;       // only use muon as final state lep
     // Only pick the events' vertex inside the FD FV
     if(FD_Sim_mu_start_vx > FD_FV_max[0] || FD_Sim_mu_start_vx < FD_FV_min[0] || FD_Sim_mu_start_vy > FD_FV_max[1] || FD_Sim_mu_start_vy < FD_FV_min[1] || FD_Sim_mu_start_vz > FD_FV_max[2] || FD_Sim_mu_start_vz < FD_FV_min[2]) continue;
     FD_FV_counter++;
@@ -780,12 +843,12 @@ int main(int argc, char** argv)
     for ( int ihadronhit = 0; ihadronhit < FD_Sim_n_hadronic_Edep_b; ihadronhit++ ){
 
       // Veto region size: 30 cm from the active volume
-      if ( ( FD_Sim_hadronic_hit_x_b->at(ihadronhit) > FDActiveVol_min[0] && FD_Sim_hadronic_hit_x_b->at(ihadronhit) < FDActiveVol_min[0] + 30 ) ||
-           ( FD_Sim_hadronic_hit_y_b->at(ihadronhit) > FDActiveVol_min[1] && FD_Sim_hadronic_hit_y_b->at(ihadronhit) < FDActiveVol_min[1] + 30 ) ||
-           ( FD_Sim_hadronic_hit_z_b->at(ihadronhit) > FDActiveVol_min[2] && FD_Sim_hadronic_hit_z_b->at(ihadronhit) < FDActiveVol_min[2] + 30 ) ||
-           ( FD_Sim_hadronic_hit_x_b->at(ihadronhit) > FDActiveVol_max[0] - 30 && FD_Sim_hadronic_hit_x_b->at(ihadronhit) < FDActiveVol_max[0] ) ||
-           ( FD_Sim_hadronic_hit_y_b->at(ihadronhit) > FDActiveVol_max[1] - 30 && FD_Sim_hadronic_hit_y_b->at(ihadronhit) < FDActiveVol_max[1] ) ||
-           ( FD_Sim_hadronic_hit_z_b->at(ihadronhit) > FDActiveVol_max[2] - 30 && FD_Sim_hadronic_hit_z_b->at(ihadronhit) < FDActiveVol_max[2] )
+      if ( ( FD_Sim_hadronic_hit_x_b->at(ihadronhit) > FDActiveVol_min[0] && FD_Sim_hadronic_hit_x_b->at(ihadronhit) < FDActiveVol_min[0] + veto_size_cm ) ||
+           ( FD_Sim_hadronic_hit_y_b->at(ihadronhit) > FDActiveVol_min[1] && FD_Sim_hadronic_hit_y_b->at(ihadronhit) < FDActiveVol_min[1] + veto_size_cm ) ||
+           ( FD_Sim_hadronic_hit_z_b->at(ihadronhit) > FDActiveVol_min[2] && FD_Sim_hadronic_hit_z_b->at(ihadronhit) < FDActiveVol_min[2] + veto_size_cm ) ||
+           ( FD_Sim_hadronic_hit_x_b->at(ihadronhit) > FDActiveVol_max[0] - veto_size_cm && FD_Sim_hadronic_hit_x_b->at(ihadronhit) < FDActiveVol_max[0] ) ||
+           ( FD_Sim_hadronic_hit_y_b->at(ihadronhit) > FDActiveVol_max[1] - veto_size_cm && FD_Sim_hadronic_hit_y_b->at(ihadronhit) < FDActiveVol_max[1] ) ||
+           ( FD_Sim_hadronic_hit_z_b->at(ihadronhit) > FDActiveVol_max[2] - veto_size_cm && FD_Sim_hadronic_hit_z_b->at(ihadronhit) < FDActiveVol_max[2] )
          ){
            vetoEnergyFD += FD_Sim_hadronic_hit_Edep_b2->at(ihadronhit);
       } // end if hadron deposit in FD veto region
@@ -809,7 +872,7 @@ int main(int argc, char** argv)
     // These transformations will be applied to leptons in the event, so need to keep track of iwritten
     //
     // Now change to renew throws every one written event
-    if ( iwritten % 100 == 0 ) {
+    if ( iwritten % throw_renewal_period == 0 ) {
 
       // Produce N throws defined at setNthrows(N)
       // Same throws applied for hadron below
@@ -1196,12 +1259,12 @@ int main(int argc, char** argv)
           // Calculate vetoE of FD event at ND
           // Veto region size: 30 cm from the active volume
 
-          if ( ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos > NDActiveVol_min[0] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos < NDActiveVol_min[0] + 30 ) ||
-               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] > NDActiveVol_min[1] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] < NDActiveVol_min[1] + 30 ) ||
-               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] > NDActiveVol_min[2] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] < NDActiveVol_min[2] + 30 ) ||
-               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos > NDActiveVol_max[0] - 30 && ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos < NDActiveVol_max[0] ) ||
-               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] > NDActiveVol_max[1] - 30 && ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] < NDActiveVol_max[1] ) ||
-               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] > NDActiveVol_max[2] - 30 && ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] < NDActiveVol_max[2] )
+          if ( ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos > NDActiveVol_min[0] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos < NDActiveVol_min[0] + veto_size_cm ) ||
+               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] > NDActiveVol_min[1] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] < NDActiveVol_min[1] + veto_size_cm ) ||
+               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] > NDActiveVol_min[2] && ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] < NDActiveVol_min[2] + veto_size_cm ) ||
+               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos > NDActiveVol_max[0] - veto_size_cm && ND_OffAxis_Sim_hadronic_hit[ihadronhit][0] - i_ND_off_axis_pos < NDActiveVol_max[0] ) ||
+               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] > NDActiveVol_max[1] - veto_size_cm && ND_OffAxis_Sim_hadronic_hit[ihadronhit][1] - NDLAr_OnAxis_offset[1] < NDActiveVol_max[1] ) ||
+               ( ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] > NDActiveVol_max[2] - veto_size_cm && ND_OffAxis_Sim_hadronic_hit[ihadronhit][2] - NDLAr_OnAxis_offset[2] < NDActiveVol_max[2] )
              ){
                vetoEnergyFDatND_float += FD_Sim_hadronic_hit_Edep_b2->at(ihadronhit);
           } // end if hadron deposit in FD veto region
@@ -1328,17 +1391,17 @@ int main(int argc, char** argv)
         //
         // 6. Calculate Geo Eff
         ThrowResults.clear();
-        ThrowResults.reserve(64*64);
+        ThrowResults.reserve(N_throws);
         VetoEnergyEventsPass.clear();
-        VetoEnergyEventsPass.reserve(64*64);
+        VetoEnergyEventsPass.reserve(N_throws);
         TrimEnergyEventsPass.clear();
-        TrimEnergyEventsPass.reserve(64*64);
+        TrimEnergyEventsPass.reserve(N_throws);
         TotalEnergyEventsPass.clear();
-        TotalEnergyEventsPass.reserve(64*64);
+        TotalEnergyEventsPass.reserve(N_throws);
         VtxYEventsPass.clear();
-        VtxYEventsPass.reserve(64*64);
+        VtxYEventsPass.reserve(N_throws);
         VtxZEventsPass.clear();
-        VtxZEventsPass.reserve(64*64);
+        VtxZEventsPass.reserve(N_throws);
 
         for ( vector<vector<vector<uint64_t> > >::iterator it_veto_size = hadron_throw_result.begin(); it_veto_size != hadron_throw_result.end(); ++it_veto_size )
         {
@@ -1574,7 +1637,7 @@ int main(int argc, char** argv)
   //------------------------------------------------------------------------------
   //
   // Write trees
-  TFile * outFile = new TFile("Output_FDGeoEff.root", "RECREATE");
+  TFile * outFile = new TFile(output_file.c_str(), "RECREATE");
   ThrowsFD->Write();
   effTreeFD->Write();
   effValues->Write();

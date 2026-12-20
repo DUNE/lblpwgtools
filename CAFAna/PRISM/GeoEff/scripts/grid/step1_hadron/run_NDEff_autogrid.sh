@@ -73,8 +73,13 @@ echo "Got input file: $myinfile"
 # Run program
 echo "cd ${_CONDOR_JOB_IWD}"
 cd ${_CONDOR_JOB_IWD}
-echo "${BUNDLE_DIR}/bin/runGeoEffFDEvtSim $myinfile"
-${BUNDLE_DIR}/bin/runGeoEffFDEvtSim $myinfile
+# Run configuration: a custom fcl packed by make_bundle.sh (NDGEOEFF_FCL) is
+# fcl/job.fcl, otherwise the shipped default for this step.
+FCL="${BUNDLE_DIR}/fcl/job.fcl"
+[ -f "${FCL}" ] || FCL="${BUNDLE_DIR}/fcl/step1_FDGeoEff.fcl"
+echo "Using fcl: ${FCL}"
+echo "${BUNDLE_DIR}/bin/runGeoEffFDEvtSim --fcl ${FCL} --out Output_FDGeoEff.root $myinfile"
+${BUNDLE_DIR}/bin/runGeoEffFDEvtSim --fcl "${FCL}" --out Output_FDGeoEff.root $myinfile
 
 echo "Finish ${BUNDLE_DIR}/bin/runGeoEffFDEvtSim"
 

@@ -574,6 +574,7 @@ Specific headers used in the *with oscillations* code are:
 ```
   - the oscillation object, `IOscCalc` is the same as used within CAFAna and is defined in the code as `osc::IOscCalc* calc = ana::DefaultOscCalc();` -> you can check `lblpwgtools/CAFAna/Analysis/Calcs.cxx` (the same file used by CAFAna/PRISM) for the default oscillation parameters values.
   - you can also change the oscillation parameters by using the `calc->SetTh23()` function for theta23 parameters etc. -- functions also defined in `lblpwgtools/CAFAna/Analysis/Calcs.cxx`
+  - **now without recompiling:** set them in the `osc` table of the step 3 fcl (`fcl/step3_Etrim_Osc.fcl`, `fcl/step3_Etrim_AllOAPos.fcl`), with the same keys as the PRISM `true_osc` block (`th13 ss2th13 dmsq32 ssth23 deltapi dmsq21 ssth12 rho`). Unset keys keep the `DefaultOscCalc()` values. See "Configuration" in [../README.md](../README.md).
 
 
 The oscillation itself is done by applying the **oscillation probability** to the FD events:
@@ -648,7 +649,7 @@ The most important histograms read and used from this file are:
    - `AllGenEvGeoEffTrueE` this is the FD spectrum, in true neutrino energy, from which we take the events and put them in the ND.
      
 NOTE: you should also make sure the same oscillation parameters have been used both in PRISMPred and in the Geometric Efficiency case (remember you set
-the oscillation parameters via `lblpwgtools/CAFAna/Analysis/Calcs.cxx` in the Geo Efficiency case , and you can set the oscillation parameters value in the PRISMPredGrid.fcl
+the oscillation parameters via the `osc` table of the step 3 fcl (defaults: `lblpwgtools/CAFAna/Analysis/Calcs.cxx`) in the Geo Efficiency case. PRISM starts from NuFit values and GeoEff from PDG values, so set ALL parameters in one fcl block and use it in both (`osc: @local::...` and `true_osc: @local::...`) , and you can set the oscillation parameters value in the PRISMPredGrid.fcl
 file for the PRISM case)
 
 The end goal of this code is to compare the distribution of ALL FD events as seen by the ND (hadron + muon geometrically corrected for),
