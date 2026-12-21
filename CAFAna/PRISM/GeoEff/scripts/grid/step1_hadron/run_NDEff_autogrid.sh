@@ -4,7 +4,8 @@ echo "Running on $(hostname) at ${GLIDEIN_Site}. GLIDEIN_DUNESite = ${GLIDEIN_DU
 
 # Set the output location for copyback
 #OUTDIR=/pnfs/dune/persistent/users/${GRID_USER}/FDGeoEffinND
-OUTDIR=/pnfs/dune/scratch/users/${GRID_USER}/FDGeoEffinND/NDFV400m
+# NDGEOEFF_OUTDIR (pass it with jobsub_submit -e NDGEOEFF_OUTDIR) overrides it.
+OUTDIR=${NDGEOEFF_OUTDIR:-/pnfs/dune/scratch/users/${GRID_USER}/FDGeoEffinND/NDFV400m}
 
 # Make sure we see what we expect
 echo "See where are at: pwd"
@@ -73,8 +74,19 @@ echo "Got input file: $myinfile"
 # Run program
 echo "cd ${_CONDOR_JOB_IWD}"
 cd ${_CONDOR_JOB_IWD}
-echo "${BUNDLE_DIR}/bin/runGeoEffFDEvtSim $myinfile"
-${BUNDLE_DIR}/bin/runGeoEffFDEvtSim $myinfile
+# Run configuration: a custom fcl packed by make_bundle.sh (NDGEOEFF_FCL) is
+# fcl/job.fcl, otherwise the shipped default for this step.
+FCL="${BUNDLE_DIR}/fcl/job.fcl"
+[ -f "${FCL}" ] || FCL="${BUNDLE_DIR}/fcl/step1_FDGeoEff.fcl"
+echo "Using fcl: ${FCL}"
+# Reproducible throws: with NDGEOEFF_SEED_OFFSET set (jobsub_submit -e), job
+# PROCESS uses seed NDGEOEFF_SEED_OFFSET + PROCESS; otherwise the fcl seed.
+SEED_ARGS=()
+if [ -n "${NDGEOEFF_SEED_OFFSET:-}" ]; then
+  SEED_ARGS=(--seed $(( NDGEOEFF_SEED_OFFSET + PROCESS )))
+fi
+echo "${BUNDLE_DIR}/bin/runGeoEffFDEvtSim --fcl ${FCL} ${SEED_ARGS[*]} --out Output_FDGeoEff.root $myinfile"
+${BUNDLE_DIR}/bin/runGeoEffFDEvtSim --fcl "${FCL}" "${SEED_ARGS[@]}" --out Output_FDGeoEff.root $myinfile
 
 echo "Finish ${BUNDLE_DIR}/bin/runGeoEffFDEvtSim"
 

@@ -44,7 +44,12 @@ Create the runtime bundle:
 bash scripts/grid/make_bundle.sh step1 NDEff.tar.gz myFDntuples.txt
 ```
 
-The bundle contains `bin/runGeoEffFDEvtSim`, `lib/libgeoEff.so`, the setup scripts, and the input list. Worker jobs do not compile the code or copy the full repository.
+The bundle contains `bin/runGeoEffFDEvtSim`, `lib/libgeoEff.so`, the fcl files, the setup scripts, and the input list.
+To run with a non-default configuration, write an fcl that includes the shipped
+one and overrides keys (see "Configuration" in the GeoEff README), and pack it:
+`NDGEOEFF_FCL=/path/my.fcl bash scripts/grid/make_bundle.sh step1 ...`. It is
+stored as `fcl/job.fcl` and used instead of `fcl/step1_FDGeoEff.fcl`.
+ Worker jobs do not compile the code or copy the full repository.
 
 Also to note:
  - in `run_NDEff_autogrid.sh` the output directory is `OUTDIR=/pnfs/dune/scratch/users/${GRID_USER}/FDGeoEffinND/NDFV400m` -> you might want to make your own named directory.

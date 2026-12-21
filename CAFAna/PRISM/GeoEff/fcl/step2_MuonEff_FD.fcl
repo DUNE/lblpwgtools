@@ -1,0 +1,46 @@
+# step2_MuonEff_FD.fcl -- app/make_tree_fd.py (step 2, muon/combined efficiency of FD events)
+#
+#   python3 app/make_tree_fd.py --fcl fcl/step2_MuonEff_FD.fcl [--out file.root] <step 1 output>
+#
+# The defaults reproduce the previously hard-coded behaviour.
+
+#include "GeoEffCommon.fcl"
+
+# Step 1 output trees
+input_trees: {
+  eff:    "effTreeND"
+  throws: "ThrowsFD"
+}
+
+# Output (--out on the command line overrides it).
+# NOTE: same name as the step 1 output; use --out to keep both.
+output_file: "Output_FDGeoEff.root"
+
+# Trained muon selection network, relative to app/ unless absolute
+muon_nn_model: "assets/muonEff30.nn"
+
+# ND-LAr detector off-axis positions [cm], one per detector position stored
+# by step 1. The vertex x is shifted by this before the FV check.
+# Must be the same list as nd_detector_positions_cm in the step 1 fcl
+# (default [0.], on-axis); make_tree_fd.py stops if the numbers differ.
+# Before the FHiCL configuration the hard-coded default here was [-3000.],
+# which did not match step 1. Other previously used choices:
+# [-2800., -1400., 0.] and [-2800., -2575., ..., -175., 0.] in 225/175 cm steps.
+nd_detector_positions_cm: [0.]
+
+# Count only throws inside the FV (otherwise all n_throws are used)
+fv_cut: true
+# NOTE: |x| < 300 cm here, while steps 1 and 3 use the -200 < x < 200 cm FV
+#       (geoeff_nd_fv); this has always differed.
+fv: {
+  min: [-300., -100.,  50.]
+  max: [ 300.,  100., 350.]
+}
+
+n_throws: @local::geoeff_n_throws
+
+# Also write, for every (detector, vtx_x) entry, the sums per block of 64 throws
+# (throw_block_n_fv, _hadron, _muon, _combined). The efficiency for any subset
+# of blocks is sum(passes)/sum(n_fv): used to study the number of throws needed.
+# Adds ~0.5 MB per event with 5 detector positions x 48 vtx_x.
+save_throw_blocks: false

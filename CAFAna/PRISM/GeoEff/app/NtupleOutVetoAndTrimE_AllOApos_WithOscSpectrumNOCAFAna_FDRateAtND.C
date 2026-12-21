@@ -24,6 +24,11 @@ using namespace std;
 #include <math.h>
 #include <vector> // Need this for generate dictionary for nested vectors
 #include "step3_helpers.h"
+// FHiCL run configuration (--fcl), see fcl/step3_Etrim_AllOAPos.fcl
+#include "step3_config.h"
+#include "GeoEffOscConfig.h"
+// Filled in main() from the defaults below and the fcl
+static Step3Config gStep3;
 
 
 //define function type, i.e want LepHad or Etrue FDEventRateAtND probability
@@ -196,7 +201,7 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   
   //Load in Ttrees from files
   TTree* t_effTree = 0;
-  t_effTree = (TTree*)fHad->Get("effTreeND");
+  t_effTree = (TTree*)fHad->Get(gStep3.tree_eff.c_str());
   if (!t_effTree){
     std::cerr << "Error: effTreeND not found in file " << fHad->GetName() << std::endl;
     return;
@@ -204,21 +209,21 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   assert(t_effTree);
 
   TTree* t_effValues = 0;
-  t_effValues = (TTree*)fHad->Get("effValues");
+  t_effValues = (TTree*)fHad->Get(gStep3.tree_values.c_str());
     if (!t_effValues) {
         std::cerr << "Error: effValues not found in file " << fHad->GetName() << std::endl;
         return;
     }
 
   TTree *t_PosVec = 0;
-  t_PosVec= (TTree*)fHad->Get("effPosND");
+  t_PosVec= (TTree*)fHad->Get(gStep3.tree_pos.c_str());
   if (!t_PosVec) {
       std::cerr << "Error: effPosND not found in file " << fHad->GetName() << std::endl;
       return;
   }
 
   // Process second file (muonTree)
-  TTree* t_effMu = (TTree*)fMu->Get("event_data");
+  TTree* t_effMu = (TTree*)fMu->Get(gStep3.tree_muon.c_str());
   if (!t_effMu) {
       std::cerr << "Error: event_data not found in file " << fMu->GetName() << std::endl;
       return;
@@ -230,9 +235,9 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   bool useCombinedEfficiency = true; //set to false if only hadron eff desired
   bool scaleToCombinedEfficiency = false; //set to false if hadron eff scaling is desired //DOES NOT CURRENTLY DO ANYTHING...
   //File with coefficients histogram
-  TFile* FileWithCoeffs = new TFile("data/step3/FileWithCoeffsNuMu.root", "READ");
+  TFile* FileWithCoeffs = new TFile(gStep3.coefficients_file.c_str(), "READ");
   FileWithCoeffs->cd();
-  TH1D* CoefficientsHist = (TH1D*) FileWithCoeffs->Get("CoeffPRISMUpTo3mOA");
+  TH1D* CoefficientsHist = (TH1D*) FileWithCoeffs->Get(gStep3.coefficients_hist.c_str());
   CoefficientsHist->SetDirectory(0);
   FileWithCoeffs->Close();
 
@@ -242,8 +247,8 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   FunctionCache cacheEtrue;
 
   // Load functions from the ROOT file (only do this once)
-  cacheLepHad.loadFunctions("data/step3/Splines_FDEventRateAtND.root", FunctionType::LepHad);
-  cacheEtrue.loadFunctions("data/step3/Splines_FDEventRateAtND_ETrue.root", FunctionType::ETrue);
+  cacheLepHad.loadFunctions(gStep3.splines_lephad, FunctionType::LepHad);
+  cacheEtrue.loadFunctions(gStep3.splines_etrue, FunctionType::ETrue);
 
   // LoadFDEventRateData("Splines_FDEventRateAtND.root");
   cout<<" called fdevrate fct"<<endl;
@@ -416,12 +421,13 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   TH2D* CoefficientsAtOAPosHist = new TH2D("CoefficientsAtOAPosHist", "CoefficientsAtOAPosHist", 67, -30.5, 3, 60, -0.3, 0.3);
 
 
-  TFile* FileWithHistoInfo = new TFile("FileWithHistEtrim_MuAndHaddEff_VisEtrim_WithOscProb_FDEvRateAtND_NDFV4m_2DHistosWithSelectedAndThrownEvents_WithCAFLikeMuCut_AllOAPos.root", "RECREATE");
+  TFile* FileWithHistoInfo = new TFile(gStep3.output_file.c_str(), "RECREATE");
   FileWithHistoInfo->cd();
 
   // Or oscillated, in this case using reasonable parameters from
   // Analysis/Calcs.h
-  osc::IOscCalc* calc = ana::DefaultOscCalc();
+  osc::IOscCalcAdjustable* calc = ana::DefaultOscCalc();
+  geoeff::ApplyOscConfig(gStep3.osc, calc); // fcl osc block, empty = defaults
 
   // structure to save Throw information
   struct ThrowInfo {
@@ -491,14 +497,14 @@ void ProcessFile(TFile *fHad, TFile *fMu){
 
       //cout<<" iev = "<< i_iwritten<<"  ND_LAr_vtx_pos " << ND_LAr_vtx_pos<<" i_entry: "<<i_entry<<endl;
 
-      if(ND_LAr_vtx_pos == -196.45) {//only want to fill the histos for 1 vtxX  ///CALCULATING weightCAFLike COULD ACCIDENTLY BE SKIPPED IF VTX POSITIONS CHANGE AND -196.45 is no longer included as a vertex position
+      if(ND_LAr_vtx_pos == gStep3.ReferenceVtxX()) {//only want to fill the histos for 1 vtxX: the first generated vtx x (default -196.45 cm), derived from vtx_x in the fcl, which must match the step 1 vtx_x
 
         hist_FDTotEnergy->Fill(totEnergyFDatND_f);
         hist_muEdep->Fill(muonEdep_f);
         hist_muTrackLength->Fill(muonTrackLength_f);
         cout<<" i_iwritten "<<i_iwritten<<" totEnergyFDatND_f "<<totEnergyFDatND_f<<" mu energy: "<<muonEdep_f<<" mu Track Length: "<<muonTrackLength_f<< " Enu = "<<ND_Gen_numu_E<<endl;
         weightCAFLike[i_iwritten] = 1.;
-        if(muonTrackLength_f < 100. || muonEdep_f/muonTrackLength_f > 3.){
+        if(muonTrackLength_f < gStep3.caf_like_min_track_length_cm || muonEdep_f/muonTrackLength_f > gStep3.caf_like_max_dEdx_MeV_per_cm){
           cout<<"** this event will not be selected!! "<<" ev nr "<<i_iwritten<<" muon e dep: "<<muonEdep_f<<" muon track length: "<<muonTrackLength_f<<endl;
           weightCAFLike[i_iwritten] = 0.; 
         }
@@ -553,7 +559,7 @@ void ProcessFile(TFile *fHad, TFile *fMu){
     cout<<" i_iwritten: "<<i_iwritten<<" weight CAF like: "<<weightCAFLike[i_iwritten]<<endl;
 
     //Why skip events with high muon energy? Are these muon events fully contained in FD? Would they ever pass the muon selection in the ND?
-    if(TotalLeptonMom[i_iwritten] > 20) {
+    if(TotalLeptonMom[i_iwritten] > gStep3.max_lepton_mom_GeV) {
       cout<<" Emu > 20 GeV, Emu = "<<TotalLeptonMom[i_iwritten]<<" not interested in so high energies, skip event " <<endl;
       continue;
     }
@@ -589,7 +595,7 @@ void ProcessFile(TFile *fHad, TFile *fMu){
 
       y_geoeff[i_ND_LAr_vtx_pos] = ND_GeoEff;
       
-      int skip_empty_weightPmuon = i_ND_LAr_vtx_pos / 48; // Every 48 vertex positions there is an empty weightPmuon value. Use skip_empty_weightPmuon to skip the correct number of entries in weightPmuon
+      int skip_empty_weightPmuon = i_ND_LAr_vtx_pos / gStep3.VtxPerDetectorPosition(); // Every VtxPerDetectorPosition() (default 48) vertex positions there is an empty weightPmuon value. Use skip_empty_weightPmuon to skip the correct number of entries in weightPmuon
       
       if (ND_LAr_vtx_pos+ND_LAr_dtctr_pos != (*vtxX)[i_ND_LAr_vtx_pos]) {
         cout << "     !!!!!! OA position does NOT match between hadron and muon entries. !!!!!" << endl;
@@ -616,7 +622,7 @@ void ProcessFile(TFile *fHad, TFile *fMu){
 	      ThrowInfo info;
         //cout << "ithrow: " << ithrow << endl;
 
-        if(TrimEnergyEventsPass->at(ithrow-NumThrowsCounter)*1E-3 > 20){
+        if(TrimEnergyEventsPass->at(ithrow-NumThrowsCounter)*1E-3 > gStep3.max_trim_energy_GeV){
           cout<<" skipping this throw, Ehad = "<<TrimEnergyEventsPass->at(ithrow-NumThrowsCounter)*1E-3<<" GeV, > 20 GeV"<<endl;
           continue;
         }
@@ -982,20 +988,28 @@ void ProcessFile(TFile *fHad, TFile *fMu){
 
 int main(int argc, char const *argv[]){
 
-  if (argc < 3) {
-  std::cerr << "Usage: " << argv[0] << " <file1.root> <file2.root>" << std::endl;
+  geoeff::Config cfg;
+  const std::string usage = std::string("Usage: ") + argv[0] + " [--fcl fcl/step3_Etrim_AllOAPos.fcl] [--out file.root] <hadron file.root> <muon file.root>";
+  geoeff::Args args = geoeff::ParseArgs(argc, argv, cfg, usage);
+  if (args.positional.size() < 2) {
+  std::cerr << usage << std::endl;
   return 1;
   }
+  // Previously hard-coded values; fcl/step3_Etrim_AllOAPos.fcl overrides them
+  Step3Config defaults;
+  defaults.coefficients_file = "data/step3/FileWithCoeffsNuMu.root";
+  defaults.output_file = "FileWithHistEtrim_MuAndHaddEff_VisEtrim_WithOscProb_FDEvRateAtND_NDFV4m_2DHistosWithSelectedAndThrownEvents_WithCAFLikeMuCut_AllOAPos.root";
+  gStep3 = LoadStep3Config(cfg, defaults, args.out, false, true);
 
-  TFile *f1 = TFile::Open(argv[1]);
-  TFile *f2 = TFile::Open(argv[2]);
+  TFile *f1 = TFile::Open(args.positional[0].c_str());
+  TFile *f2 = TFile::Open(args.positional[1].c_str());
 
   if (f1->IsZombie() || f2->IsZombie()) {
     std::cerr << "Error: Could not open one of the files!" << std::endl;
     return 1;
   }
 
-  std::cout << "Processing files: " << argv[1] << " and " << argv[2] << std::endl;
+  std::cout << "Processing files: " << args.positional[0] << " and " << args.positional[1] << std::endl;
 
   // Call the function for two files
   ProcessFile(f1, f2 );

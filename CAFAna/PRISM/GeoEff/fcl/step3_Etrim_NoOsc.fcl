@@ -1,0 +1,50 @@
+# step3_Etrim_NoOsc.fcl -- NtupleOutVetoAndTrimE_AssumeEqualEffAtAllOA_NOOscSpectrumNOCAFAna_FDRateAtND
+# (step 3, Etrim analysis: assume equal efficiency at all off-axis positions, no oscillations)
+#
+#   NtupleOutVetoAndTrimE_AssumeEqualEffAtAllOA_NOOscSpectrumNOCAFAna_FDRateAtND \
+#       --fcl fcl/step3_Etrim_NoOsc.fcl [--out file.root] <hadron file> <muon file>
+#
+# Run from lblpwgtools/CAFAna/PRISM/GeoEff: the input paths are relative to it.
+# The defaults reproduce the previously hard-coded behaviour.
+
+#include "GeoEffCommon.fcl"
+
+# Input data. make_bundle.sh ships exactly these files in step 3 grid bundles.
+inputs: {
+  coefficients_file: "data/step3/FileWithCoeffsNuMuNoOscFlatRunPlan.root"
+  coefficients_hist: "CoeffPRISMUpTo3mOA"
+  splines_lephad:    "data/step3/Splines_FDEventRateAtND.root"
+  splines_etrue:     "data/step3/Splines_FDEventRateAtND_ETrue.root"
+}
+
+# Output (--out on the command line overrides it)
+output_file: "FileWithHistEtrim_MuAndHaddEff_VisEtrim_FDEvRateAtND_NDFV4m_NoOsc_NoCoeffsApplied_2DHistosWithSelectedAndThrownEvents_WithCAFLikeMuCut.root"
+
+# Trees in the step 1 (hadron) and step 2 (muon) outputs
+input_trees: {
+  eff:       "effTreeND"
+  values:    "effValues"
+  positions: "effPosND"
+  muon:      "event_data"
+}
+
+# CAF-like muon selection: an event is rejected if the muon track is shorter
+# than min_track_length_cm or deposits more than max_dEdx_MeV_per_cm
+caf_like_muon_cut: {
+  min_track_length_cm: 100.
+  max_dEdx_MeV_per_cm: 3.
+}
+
+# Skip events with lepton momentum, and throws with trimmed hadronic
+# energy, above these values [GeV]
+max_lepton_mom_GeV:  20.
+max_trim_energy_GeV: 20.
+
+# Vertex x positions: must match the step 1 vtx_x. The first generated point
+# (default -196.45 cm) selects the vertex used for the CAF-like weight.
+vtx_x: @local::geoeff_vtx_x
+
+# ND-LAr detector off-axis positions [m] assumed for every FD event.
+# NOTE: in metres here (the code works in m); step 1 uses cm.
+nd_detector_positions_m: [0, -1.75, -2, -4, -5.75, -8, -9.75, -12, -13.75, -16,
+                          -17.75, -20, -21.75, -24, -25.75, -26.25, -28, -28.25, -28.5]

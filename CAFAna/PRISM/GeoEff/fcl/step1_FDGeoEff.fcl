@@ -1,0 +1,51 @@
+# step1_FDGeoEff.fcl -- runGeoEffFDEvtSim (step 1, FD hadron geometric efficiency)
+#
+#   runGeoEffFDEvtSim --fcl step1_FDGeoEff.fcl [--seed N] [--out file.root] <FD ntuple>
+#
+# The defaults reproduce the previously hard-coded behaviour.
+
+#include "GeoEffCommon.fcl"
+
+# Input FD ntuple tree
+input_tree: "MyEnergyAnalysis/MyTree"
+
+# Outputs (--out on the command line overrides output_file)
+output_file:    "Output_FDGeoEff.root"
+datacheck_file: "Output_FDGeoEff_DataCheck.txt"
+
+# Random seed for the throws; -1 = draw from std::random_device.
+# --seed on the command line (or the old 2nd positional argument) overrides it.
+seed: -1
+
+n_throws: @local::geoeff_n_throws
+# Generate a new set of throws every N written events (stored in ThrowsFD)
+throw_renewal_period: 100
+
+# ND-LAr detector off-axis positions [cm] at which every FD event is placed.
+# NOTE: the step 2 fcl must use the same list (default [0.] in both). Step 3
+#       (AssumeEqualEff apps) places the on-axis result at 19 positions
+#       (nd_detector_positions_m in the step 3 fcls).
+#       Previously commented-out choice:
+#       [-175, -200, -400, -575, -800, -975, -1200, -1375, -1600, -1775, -2000,
+#        -2175, -2400, -2575, -2625, -2800, -2825, -2850]
+nd_detector_positions_cm: [0.]
+
+vtx_x: @local::geoeff_vtx_x
+veto:  @local::geoeff_veto
+nd_fv: @local::geoeff_nd_fv
+fd_fv: @local::geoeff_fd_fv
+
+# Event selection
+selection: {
+  lepton_pdg: 13     # final-state lepton (muon)
+  cc_only:    true   # skip NC events
+}
+
+# Debug printouts into datacheck_file / stdout
+verbosity: {
+  verbose:   false
+  myfile:    false
+  throwfile: false
+  hadronhit: false
+  ntuple:    false   # also writes extra ntuple branches
+}
