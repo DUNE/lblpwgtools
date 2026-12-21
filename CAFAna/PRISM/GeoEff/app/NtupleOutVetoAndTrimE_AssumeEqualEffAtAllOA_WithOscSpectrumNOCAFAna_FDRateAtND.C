@@ -603,7 +603,9 @@ void ProcessFile(TFile *fHad, TFile *fMu){
             */
 
             info.Etrim = TrimEnergyEventsPass->at(ithrow-NumThrowsCounter);  //save trimmed hadron energy per throw (subtracting off NumThrowsCounter because we don't need to skip the previous events throws for TrimEnergyEventsPass (this comes from t_effValues))
-            info.Emu   = TotalLeptonMom[i_iwritten]*1E3;                     //Currently, we are using the true muon energy, so this is the same for every throw. Written here per throw for future iterations of code where reconstruction is available. 
+            // Total muon energy E = sqrt(p^2 + m_mu^2), matching LepE in PRISM's kRecoE_FromDep.
+            // TotalLeptonMom is |p| (GeV); using it directly underestimated Emu by m^2/2p (~5 MeV on average).
+            info.Emu   = sqrt(TotalLeptonMom[i_iwritten]*TotalLeptonMom[i_iwritten] + 0.1056583755*0.1056583755)*1E3; // MeV; true muon energy, same for every throw
             info.weightPmuon = (*weightPmuon)[ithrow+1][0];                  //The first entry in weightPmuon is empty, so we have to skip 1 entry to get to the correct one, hence the ithrow+1
           
             AllThrowInfo[i_iwritten][i_ND_LAr_vtx_pos].push_back(info);
