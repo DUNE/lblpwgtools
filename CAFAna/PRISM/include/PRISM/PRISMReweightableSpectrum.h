@@ -7,6 +7,7 @@
 #include "TH2.h"
 #include "TObjString.h"
 
+#include <cmath>
 #include <iostream>
 
 namespace ana {
@@ -44,7 +45,7 @@ namespace ana {
     static std::unique_ptr<PRISMReweightableSpectrum> LoadFrom(TDirectory* dir, 
                                                                const std::string& name);
 
-    Eigen::MatrixXd GetSumSqEigen(double pot) const { return fMatSumSq * pot/fPOT; }
+    Eigen::MatrixXd GetSumSqEigen(double pot) const { return fMatSumSq * std::pow(pot/fPOT, 2); }
 
     // Necessary for getting the POT scaling for PRISM correct.
     void OverridePOT(double newpot) { fPOT = newpot; }
