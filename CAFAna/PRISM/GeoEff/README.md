@@ -136,9 +136,10 @@ FHiCL files in `fcl/`, the same format CAFAna/PRISM uses:
   (`osc: @local::my_osc` here, `true_osc: @local::my_osc` in the PRISMPred fcl).
 - Units are part of the key names (`_cm`, `_m`, `_GeV`, `_MeV`). Step 3 uses metres for
   `nd_detector_positions_m` because the code works in m; step 1 uses cm.
-- The default detector positions differ between the steps (step 1 `[0.]` cm,
-  step 2 `[-3000.]` cm, step 3 19 positions), as they did when they were hard-coded;
-  see the `NOTE:` comments in the fcls.
+- Default detector positions: steps 1 and 2 on-axis (`[0.]` cm; the two lists must be
+  equal), step 3 (AssumeEqualEff) reuses the on-axis efficiency at 19 positions
+  (`nd_detector_positions_m`). Before the FHiCL configuration the hard-coded step 2
+  default was `[-3000.]` cm, which did not match step 1.
 - Grid jobs: `NDGEOEFF_FCL=my.fcl bash scripts/grid/make_bundle.sh ...` packs your
   fcl into the bundle (see [Grid submission](#grid-submission)).
 - Python: `python3 app/geoeff_fcl.py <file.fcl>` prints the resolved configuration as

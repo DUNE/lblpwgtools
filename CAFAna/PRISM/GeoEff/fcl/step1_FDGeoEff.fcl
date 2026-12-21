@@ -22,8 +22,9 @@ n_throws: @local::geoeff_n_throws
 throw_renewal_period: 100
 
 # ND-LAr detector off-axis positions [cm] at which every FD event is placed.
-# NOTE: step 2 (make_tree_fd.py) defaults to [-3000.] and step 3
-#       (AssumeEqualEff apps) to 19 positions; these have always differed.
+# NOTE: the step 2 fcl must use the same list (default [0.] in both). Step 3
+#       (AssumeEqualEff apps) places the on-axis result at 19 positions
+#       (nd_detector_positions_m in the step 3 fcls).
 #       Previously commented-out choice:
 #       [-175, -200, -400, -575, -800, -975, -1200, -1375, -1600, -1775, -2000,
 #        -2175, -2400, -2575, -2625, -2800, -2825, -2850]

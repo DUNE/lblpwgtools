@@ -21,11 +21,12 @@ muon_nn_model: "assets/muonEff30.nn"
 
 # ND-LAr detector off-axis positions [cm], one per detector position stored
 # by step 1. The vertex x is shifted by this before the FV check.
-# NOTE: step 1 uses nd_detector_positions_cm: [0.] by default, so with
-#       [-3000.] here the shifted vertices fall outside the FV. Previously
-#       commented-out choices: [-2800., -1400., 0.] and
-#       [-2800., -2575., ..., -175., 0.] in 225/175 cm steps.
-nd_detector_positions_cm: [-3000.]
+# Must be the same list as nd_detector_positions_cm in the step 1 fcl
+# (default [0.], on-axis); make_tree_fd.py stops if the numbers differ.
+# Before the FHiCL configuration the hard-coded default here was [-3000.],
+# which did not match step 1. Other previously used choices:
+# [-2800., -1400., 0.] and [-2800., -2575., ..., -175., 0.] in 225/175 cm steps.
+nd_detector_positions_cm: [0.]
 
 # Count only throws inside the FV (otherwise all n_throws are used)
 fv_cut: true

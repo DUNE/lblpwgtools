@@ -71,7 +71,8 @@ def isContained(x, y, z) :
     return True
 
 FV_cut=True
-LAr_position=[-3000.]
+LAr_position=[0.]  # same as the step 1 default; set by nd_detector_positions_cm in the fcl
+# LAr_position=[-3000.]
 # LAr_position=[-2800.,-1400.,0.]
 # LAr_position=[-2800.,-2575.,-2400.,-2175.,-2000.,-1775.,-1600.,-1375.,-1200.,-975.,-800.,-575.,-400.,-175.,0.]
 # vertex_position=[-299.,-292.,-285.,-278.,-271.,-264.,-216.,-168.,-120.,-72.,-24.,24.,72.,120.,168.,216.,264.,271.,278.,285.,292.,299.]
