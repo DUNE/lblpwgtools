@@ -287,13 +287,25 @@ std::pair<Eigen::ArrayXd, Eigen::ArrayXd> PRISMExtrapolator::GetFarMatchCoeffici
   Eigen::VectorXd FlowFDUnOsc_vec;
   if(!MatchWSBkg ){
     FlowFDUnOsc_vec = FDUnOsc_spec.GetEigen(1).matrix();
-    if( fMatchIntrinsicNue && ( (match_chan.to.chan & NuChan::kNueApp) || (match_chan.to.chan & NuChan::kNueBarApp) ) )
-      FlowFDUnOsc_vec += FDUnOsc_intrinsic_RS_nue_spec.GetEigen(1).matrix();  //include the intrinsic RS to residual calculation as well
+    if( fMatchIntrinsicNue && ( (match_chan.to.chan & NuChan::kNueApp) || (match_chan.to.chan & NuChan::kNueBarApp) ) ) {
+      //include the intrinsic RS to residual calculation as well, with the same numu/nue xsec ratio as in the target
+      Eigen::VectorXd FlowFDUnOsc_intrinsic = FDUnOsc_intrinsic_RS_nue_spec.GetEigen(1).matrix();
+      for (int bin = 0; bin < FlowFDUnOsc_intrinsic.size(); bin++) {
+        FlowFDUnOsc_intrinsic(bin) *= vNumuNueXsecRatioTrueEnu(bin);
+      }
+      FlowFDUnOsc_vec += FlowFDUnOsc_intrinsic;
+    }
   }
   else if(MatchWSBkg){
     FlowFDUnOsc_vec = FDUnosc_WSBkg.GetEigen(1).matrix();
-    if( (match_chan.to.chan & NuChan::kNueApp) || (match_chan.to.chan & NuChan::kNueBarApp) )
-      FlowFDUnOsc_vec += FDUnOsc_intrinsic_WS_nue_spec.GetEigen(1).matrix();
+    if( (match_chan.to.chan & NuChan::kNueApp) || (match_chan.to.chan & NuChan::kNueBarApp) ) {
+      // same numu/nue xsec ratio as in the target for anti channel
+      Eigen::VectorXd FlowFDUnOsc_intrinsic = FDUnOsc_intrinsic_WS_nue_spec.GetEigen(1).matrix();
+      for (int bin = 0; bin < FlowFDUnOsc_intrinsic.size(); bin++) {
+        FlowFDUnOsc_intrinsic(bin) *= vNumuNueXsecRatioTrueEnuAntiChannel(bin);
+      }
+      FlowFDUnOsc_vec += FlowFDUnOsc_intrinsic;
+    }
   }
   Eigen::VectorXd FDUnOsc_vec = FlowFDUnOsc_vec.segment(1, FlowFDUnOsc_vec.size() - 2);
 
