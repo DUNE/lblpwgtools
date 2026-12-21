@@ -1044,9 +1044,13 @@ MatchChan antimatch_chan = GetAntiChannel(match_chan);
   PRISMReweightableSpectrum FDUnOscWeightedSig_WSB =
       ToReweightableSpectrum(FDUnWeightedSig_Spec_WSB, NDPOT);
 
+  // RS intrinsic nue only enters the flux matching for appearance channels
+  bool MatchIntrinsicApp = fMatchIntrinsicBkg &&
+      ( (match_chan.to.chan & NuChan::kNueApp) || (match_chan.to.chan & NuChan::kNueBarApp) );
+
   // FD unoscillated prediction.
   Comps.emplace(kFDUnOscPred, FDUnOscWeightedSig.UnWeighted());
-  if(fMatchIntrinsicBkg)
+  if(MatchIntrinsicApp)
     Comps.at(kFDUnOscPred) += FDUnOscWeightedSig_IntrinsicRSB.UnWeighted();
   // FD unoscillated prediction WSbkg.
   if(fMatchWSBkg){
@@ -1109,7 +1113,7 @@ MatchChan antimatch_chan = GetAntiChannel(match_chan);
   // Get the residual from the event rate/flux matcher.
   Eigen::ArrayXd resid_arr = fFluxMatcher->GetLastResidual();
   // Calculate FD flux miss-matching correction.
-  if(!fMatchIntrinsicBkg)
+  if(!MatchIntrinsicApp)
     Comps.emplace(kFDFluxCorr, FDUnOscWeightedSig.WeightedByErrors(resid_arr));
   else //flux correction including the RS intrinsic bckg
     Comps.emplace(kFDFluxCorr, (FDUnOscWeightedSig+FDUnOscWeightedSig_IntrinsicRSB).WeightedByErrors(resid_arr));
