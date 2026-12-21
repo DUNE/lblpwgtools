@@ -248,6 +248,22 @@ namespace ana {
       // Cov Mat for true energy, propogated through unfold.
       Eigen::MatrixXd CovMatTrue = D * CovMatRec * D.transpose();
 
+      // Apply x-sec correction to cov mat too.
+      if (IsNue) {
+        for (int i = 0; i < CovMatTrue.rows(); i++) {
+          for (int j = 0; j < CovMatTrue.cols(); j++) {
+            CovMatTrue(i, j) *= vNumuNueCorr(i + 1) * vNumuNueCorr(j + 1);
+          }
+        }
+      }
+      if (IsNutau) {
+        for (int i = 0; i < CovMatTrue.rows(); i++) {
+          for (int j = 0; j < CovMatTrue.cols(); j++) {
+            CovMatTrue(i, j) *= vNumuNutauCorr(i + 1) * vNumuNutauCorr(j + 1);
+          }
+        }
+      }
+
       Eigen::VectorXd FDERec = MatrixFD_block * NDETrue;
       Eigen::MatrixXd CovMatExtrap = MatrixFD_block * CovMatTrue * MatrixFD_block.transpose();
       // ** Get total covariance matrix of linear combination **
