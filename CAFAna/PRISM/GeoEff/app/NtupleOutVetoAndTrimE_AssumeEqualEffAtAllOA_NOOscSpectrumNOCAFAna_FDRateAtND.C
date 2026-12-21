@@ -329,7 +329,7 @@ void ProcessFile(TFile *fHad, TFile *fMu){
   t_effTree->SetBranchAddress("HadronHitEdeps",            &HadronHitEdeps);
   t_effTree->SetBranchAddress("ND_E_vis_true",             &ND_E_vis_true);
   t_effTree->SetBranchAddress("ND_Gen_numu_E",             &ND_Gen_numu_E);
-  t_effTree->SetBranchAddress("ND_OffAxis_Sim_mu_start_E_xyz_LAr", &xyz_mom);
+  t_effTree->SetBranchAddress("ND_OffAxis_Sim_mu_start_p_xyz_LAr", &xyz_mom);
   t_effValues->SetBranchAddress("totEnergyFDatND_f",   &totEnergyFDatND_f);
   t_effValues->SetBranchAddress("muonEdep_f",   &muonEdep_f);
   t_effValues->SetBranchAddress("muonTrackLength_f",   &muonTrackLength_f);
@@ -599,7 +599,9 @@ void ProcessFile(TFile *fHad, TFile *fMu){
                 }
 
                 info.Etrim = TrimEnergyEventsPass->at(ithrow);  //save trimmed hadron energy per throw
-                info.Emu   = TotalLeptonMom[i_iwritten]*1E3;
+                // Total muon energy E = sqrt(p^2 + m_mu^2), matching LepE in PRISM's kRecoE_FromDep.
+                // TotalLeptonMom is |p| (GeV); using it directly underestimated Emu by m^2/2p (~5 MeV on average).
+                info.Emu   = sqrt(TotalLeptonMom[i_iwritten]*TotalLeptonMom[i_iwritten] + 0.1056583755*0.1056583755)*1E3; // MeV; true muon energy, same for every throw
                 info.weightPmuon = (*weightPmuon)[nPassThrowsPerVtx[i_vtxX_plot-1]+ ithrow+1][0];
                 // info.muContained = (*muContained)[nPassThrowsPerVtx[i_vtxX_plot-1]+ ithrow+1][0];
 
