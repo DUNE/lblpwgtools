@@ -54,13 +54,15 @@ void MakePredExtrapNue(TFile & outfile)
 {
   lbl2025::Loaders loaders({{caf::Det_t::kNEARDET, ana::RecoType::kPandora}, {caf::Det_t::kFARDET, ana::RecoType::kPandora}});
 
-  // TODO: kHasOverlap is a placeholder for both ND cuts (nue- and numu-selected
-  // samples), mirroring NueDecomp/NumuDecomp's current kNoCut debug state --
-  // real nue/numu ND selection cuts don't work with the available reco
-  // branches yet. Same single axis (ax_RecoEnu) is used for both the FD/nue-ND
+  // ND selection: the Pandora-based muon/containment/vtx-FV cuts verified against the
+  // local 2x2 MiniRun CAF file (same cuts wired into MakePredExtrapNumu.C). Used for
+  // both the nue- and numu-selected ND samples since no nue-specific ND selection has
+  // been developed yet; same single axis (ax_RecoEnu) is used for both the FD/nue-ND
   // and numu-ND histograms for now, for simplicity.
   lbl2025::NueExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::ax_RecoEnu,
-                                      lbl2025::kRecoVtxInFid, lbl2025::kHasOverlap, lbl2025::kHasOverlap);
+                                      lbl2025::kRecoVtxInFid && lbl2025::kRecoNueFD,
+                                      lbl2025::kHasOverlap && lbl2025::kTwoByTwoVtxInFid && lbl2025::kTwoByTwoAllContainedExceptMuon,
+                                      lbl2025::kHasOverlap && lbl2025::kTwoByTwoVtxInFid && lbl2025::kTwoByTwoAllContainedExceptMuon);
   std::unique_ptr<ana::IPrediction> pred = predGen.Generate(*loaders.GetLoaders(ana::FluxType::kRHC), ana::RecoType::kPandora);
 
   loaders.Go();

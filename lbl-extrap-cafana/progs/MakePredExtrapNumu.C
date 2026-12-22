@@ -54,10 +54,10 @@ void MakePredExtrapNumu(TFile & outfile)
 {
   lbl2025::Loaders loaders({{caf::Det_t::kNEARDET, ana::RecoType::kPandora}, {caf::Det_t::kFARDET, ana::RecoType::kPandora}});
 
-  //lbl2025::NumuExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::kRecoVtxInFid && lbl2025::kRecoNumuFD, lbl2025::kRecoVtxInFidND && lbl2025::kRecoNumuND);
-  //lbl2025::NumuExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::kRecoVtxInFid && lbl2025::kRecoNumuFD, lbl2025::kRecoVtxInFidND);
-  //lbl2025::NumuExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::kRecoVtxInFid, lbl2025::kRecoVtxInFidND);
-  lbl2025::NumuExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::kRecoVtxInFid, lbl2025::kHasOverlap);
+  // ND selection: the Pandora-based muon/containment/vtx-FV cuts verified against the
+  // local 2x2 MiniRun CAF file (kTwoByTwoAllContainedExceptMuon already implies a found
+  // muon candidate, so kNDHasPrimaryMuonPandora doesn't need to be listed separately).
+  lbl2025::NumuExtrapGenerator predGen(lbl2025::ax_RecoEnu, lbl2025::kRecoVtxInFid && lbl2025::kRecoNumuFD, lbl2025::kHasOverlap && lbl2025::kTwoByTwoVtxInFid && lbl2025::kTwoByTwoAllContainedExceptMuon);
   std::unique_ptr<ana::IPrediction> pred = predGen.Generate(*loaders.GetLoaders(ana::FluxType::kRHC), ana::RecoType::kPandora);
 
   loaders.Go();

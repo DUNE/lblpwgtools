@@ -22,28 +22,15 @@ namespace ana
                        const SystShifts& shiftMC,
                        const SystShifts& shiftData,
                        const Weight& weight)
-    // TODO: kNoCut is a placeholder mirroring NumuDecomp's current debug state
-    // (real cuts don't work with the available reco branches yet). Once that
-    // is resolved, this should use the real per-component cuts, matching
-    // novasoft's 3FlavorAna/Decomp/NueDecomp.cxx:
-    //   fData     : cut
-    //   fNCTot    : cut && kIsNC
-    //   fNC       : cut && kIsNC && !kIsAntiNu
-    //   fNCAnti   : cut && kIsNC &&  kIsAntiNu
-    //   fNue      : cut && kIsBeamNue && !kIsAntiNu
-    //   fAntiNue  : cut && kIsBeamNue &&  kIsAntiNu
-    //   fNumu     : cut && kIsNumuCC  && !kIsAntiNu
-    //   fAntiNumu : cut && kIsNumuCC  &&  kIsAntiNu
-    //   fNotNue   : cut && !kIsBeamNue && kHasNeutrino
-    : fData    (nearDetDatasrc[kNoCut].Shifted(shiftData).Weighted(weight), axis),
-      fNCTot   (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNC      (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNCAnti  (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNue     (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fAntiNue (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNumu    (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fAntiNumu(nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNotNue  (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis)
+    : fData    (nearDetDatasrc[cut].Shifted(shiftData).Weighted(weight), axis),
+      fNCTot   (nearDetMCsrc[cut && kIsNC].Shifted(shiftMC).Weighted(weight), axis),
+      fNC      (nearDetMCsrc[cut && kIsNC && !kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNCAnti  (nearDetMCsrc[cut && kIsNC &&  kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNue     (nearDetMCsrc[cut && kIsBeamNue && !kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fAntiNue (nearDetMCsrc[cut && kIsBeamNue &&  kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNumu    (nearDetMCsrc[cut && kIsNumuCC  && !kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fAntiNumu(nearDetMCsrc[cut && kIsNumuCC  &&  kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNotNue  (nearDetMCsrc[cut && !kIsBeamNue && kHasNeutrino].Shifted(shiftMC).Weighted(weight), axis)
   {
   }
 

@@ -22,39 +22,13 @@ namespace ana
                          const SystShifts& shiftMC,
                          const SystShifts& shiftData,
                          const Weight& weight)
-    /*
-    : fData    (nearDetDatasrc[cut], axis),
-      fNue     (nearDetMCsrc[cut &&  kIsBeamNue && !kIsAntiNu], axis),
-      fAntiNue (nearDetMCsrc[cut &&  kIsBeamNue &&  kIsAntiNu], axis),
-      fNumu    (nearDetMCsrc[cut &&  kIsNumuCC  && !kIsAntiNu], axis),
-      fAntiNumu(nearDetMCsrc[cut &&  kIsNumuCC  &&  kIsAntiNu], axis),
-      fNCTot   (nearDetMCsrc[cut && kIsNC],                     axis),
-      fNotNumu (nearDetMCsrc[cut && !kIsNumuCC  &&  kHasNeutrino], axis)
-      */
-    /*
-    : fData    (nearDetDatasrc[kHasNeutrino], axis),
-      fNue     (nearDetMCsrc[kHasNeutrino], axis),
-      fAntiNue (nearDetMCsrc[kHasNeutrino], axis),
-      fNumu    (nearDetMCsrc[kHasNeutrino], axis),
-      fAntiNumu(nearDetMCsrc[kHasNeutrino], axis),
-      fNCTot   (nearDetMCsrc[kHasNeutrino], axis),
-      fNotNumu (nearDetMCsrc[kHasNeutrino], axis)
-      */
-    // TODO: kNoCut is a placeholder
-    //   fData     : cut
-    //   fNue      : cut && kIsBeamNue && !kIsAntiNu
-    //   fAntiNue  : cut && kIsBeamNue &&  kIsAntiNu
-    //   fNumu     : cut && kIsNumuCC  && !kIsAntiNu
-    //   fAntiNumu : cut && kIsNumuCC  &&  kIsAntiNu
-    //   fNCTot    : cut && kIsNC
-    //   fNotNumu  : cut && !kIsNumuCC && kHasNeutrino
-    : fData    (nearDetDatasrc[kNoCut].Shifted(shiftData).Weighted(weight), axis),
-      fNue     (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fAntiNue (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNumu    (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fAntiNumu(nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNCTot   (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis),
-      fNotNumu (nearDetMCsrc[kNoCut].Shifted(shiftMC).Weighted(weight), axis)
+    : fData    (nearDetDatasrc[cut].Shifted(shiftData).Weighted(weight), axis),
+      fNue     (nearDetMCsrc[cut &&  kIsBeamNue && !kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fAntiNue (nearDetMCsrc[cut &&  kIsBeamNue &&  kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNumu    (nearDetMCsrc[cut &&  kIsNumuCC  && !kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fAntiNumu(nearDetMCsrc[cut &&  kIsNumuCC  &&  kIsAntiNu].Shifted(shiftMC).Weighted(weight), axis),
+      fNCTot   (nearDetMCsrc[cut && kIsNC].Shifted(shiftMC).Weighted(weight), axis),
+      fNotNumu (nearDetMCsrc[cut && !kIsNumuCC  &&  kHasNeutrino].Shifted(shiftMC).Weighted(weight), axis)
   {
     std::cout << "Getting past the setup of the spectra" << std::endl;
   }

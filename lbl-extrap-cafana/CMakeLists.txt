@@ -77,10 +77,12 @@ include(FetchContent)
 
 SET(duneanasel_USE_SRProxy ON)
 
+# Using a local clone (/LBL/duneanasel, i.e. a sibling of lblpwgtools on the
+# host) instead of fetching fresh from GitHub, so local edits (e.g. adding a
+# 2x2 ND-LAr geometry namespace) can be made and built against directly.
 FetchContent_Declare(
 		duneanasel
-		GIT_REPOSITORY https://github.com/luketpickering/duneanasel.git
-		GIT_TAG main
+		SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../duneanasel
 )
 
 SET(duneanasel_USE_UPS_duneanaobj ON)   # CAFAna will have set up UPS packages for stuff
